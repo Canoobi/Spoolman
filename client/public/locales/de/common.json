@@ -355,7 +355,9 @@
   },
   "kofi": "Schick mir ein Trinkgeld über Ko-fi",
   "home": {
-    "home": "Home"
+    "home": "Home",
+    "welcome": "Willkommen bei Spoolman!",
+    "description": "Es sind noch keine Spulen angelegt. Tipps für den Start stehen auf der <helpPageLink>Hilfeseite</helpPageLink>."
   },
   "settings": {
     "header": "Einstellungen",
