@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Query, Response
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from spoolman.api.v1 import models as api_models
 from spoolman.database import print_request as print_request_db
 from spoolman.database.database import get_db_session
+from spoolman.database.utils import SortOrder
 
 router = APIRouter(prefix="/print-request", tags=["print-request"])
 
@@ -60,14 +63,36 @@ def _to_response(obj) -> api_models.PrintRequestResponse:
     )
 
 
+def _parse_sort(sort: Optional[str]) -> dict[str, SortOrder]:
+    sort_by: dict[str, SortOrder] = {}
+    for sort_item in sort.split(",") if sort else []:
+        field, _, direction = sort_item.partition(":")
+        if field not in print_request_db.SORTABLE_FIELDS or direction.upper() not in SortOrder.__members__:
+            raise HTTPException(status_code=422, detail=f"Cannot sort by '{sort_item}'.")
+        sort_by[field] = SortOrder[direction.upper()]
+    return sort_by
+
+
 @router.get("")
 async def list_print_requests(
         response: Response,
-        skip: int = Query(0, ge=0),
+        offset: int = Query(0, ge=0, description="Offset in the full result set."),
+        skip: int = Query(0, ge=0, description="Former name of offset."),
         limit: int = Query(100, ge=1, le=500),
+        status: Optional[str] = Query(None, description="Comma-separated list of statuses to include."),
+        sort: Optional[str] = Query(
+            None,
+            description='Sort by created_at or status, as a comma-separated list of "field:direction" items.',
+        ),
         db: AsyncSession = Depends(get_db_session),
 ):
-    items, total = await print_request_db.list_print_requests(db, skip=skip, limit=limit)
+    items, total = await print_request_db.list_print_requests(
+        db,
+        skip=offset or skip,
+        limit=limit,
+        statuses=status.split(",") if status else None,
+        sort_by=_parse_sort(sort),
+    )
     response.headers["x-total-count"] = str(total)
     return jsonable_encoder([_to_response(item) for item in items])
 

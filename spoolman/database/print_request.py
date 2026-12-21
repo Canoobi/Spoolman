@@ -8,8 +8,12 @@ from sqlalchemy.orm import selectinload
 
 from spoolman.api.v1 import models as api_models
 from spoolman.database import models
+from spoolman.database.utils import SortOrder
 from spoolman.exceptions import ItemNotFoundError
 from spoolman import env
+
+
+SORTABLE_FIELDS = ("created_at", "status")
 
 
 def now_for_print_requests() -> datetime:
@@ -207,14 +211,24 @@ async def list_print_requests(
         db: AsyncSession,
         skip: int = 0,
         limit: int = 100,
+        statuses: Optional[list[str]] = None,
+        sort_by: Optional[dict[str, SortOrder]] = None,
 ) -> tuple[list[models.PrintRequest], int]:
-    total_result = await db.execute(select(func.count(models.PrintRequest.id)))
+    conditions = [models.PrintRequest.status.in_(statuses)] if statuses else []
+    total_result = await db.execute(select(func.count(models.PrintRequest.id)).where(*conditions))
     total = int(total_result.scalar_one())
 
+    order = [
+        getattr(models.PrintRequest, field).asc()
+        if direction == SortOrder.ASC
+        else getattr(models.PrintRequest, field).desc()
+        for field, direction in (sort_by or {}).items()
+    ]
     result = await db.execute(
         select(models.PrintRequest)
+        .where(*conditions)
         .options(*_print_request_load_options())
-        .order_by(models.PrintRequest.created_at.desc())
+        .order_by(*order, models.PrintRequest.created_at.desc(), models.PrintRequest.id.desc())
         .offset(skip)
         .limit(limit)
     )
