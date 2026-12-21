@@ -1,6 +1,6 @@
 import {useSelect, useTranslate} from "@refinedev/core";
 import {useQueries} from "@tanstack/react-query";
-import {Form, InputNumber, Modal, Radio} from "antd";
+import {Alert, Form, InputNumber, Modal, Radio} from "antd";
 import {useForm} from "antd/es/form/Form";
 import {useCallback, useMemo, useRef, useState} from "react";
 import {formatLength, formatWeight} from "../../utils/parsing";
@@ -25,6 +25,14 @@ export async function setSpoolArchived(spool: ISpool, archived: boolean) {
     await fetch(request, init);
 }
 
+/** Throws the response, so that a refused change is not mistaken for a saved one. */
+async function sendAdjustment(request: Request, init: RequestInit) {
+    const response = await fetch(request, init);
+    if (!response.ok) {
+        throw response;
+    }
+}
+
 /**
  * Use some spool filament from this spool. Either specify length or weight.
  * @param spool The spool
@@ -43,7 +51,7 @@ export async function useSpoolFilament(spool: ISpool, length?: number, weight?: 
         }),
     };
     const request = new Request(`${getAPIURL()}/spool/${spool.id}/use`);
-    await fetch(request, init);
+    await sendAdjustment(request, init);
 }
 
 /**
@@ -62,7 +70,7 @@ export async function useSpoolFilamentMeasure(spool: ISpool, weight: number) {
         }),
     };
     const request = new Request(`${getAPIURL()}/spool/${spool.id}/measure`);
-    await fetch(request, init);
+    await sendAdjustment(request, init);
 }
 
 
@@ -197,16 +205,23 @@ export function useGetFilamentSelectOptions() {
 
 type MeasurementType = "length" | "weight" | "measured_weight";
 
+/** Without the weight of the full filament and of the empty spool, the scales say nothing about what is left. */
+const canBeWeighed = ({initial_weight, spool_weight, filament}: ISpool): boolean =>
+    Boolean(initial_weight || filament.weight) && Boolean(spool_weight || filament.spool_weight != null);
+
 export function useSpoolAdjustModal() {
     const t = useTranslate();
     const [form] = useForm();
 
     const [curSpool, setCurSpool] = useState<ISpool | null>(null);
     const [measurementType, setMeasurementType] = useState<MeasurementType>("length");
+    const [failure, setFailure] = useState<number | null>(null);
     const inputNumberRef = useRef<InputNumberRef | null>(null);
 
     const openSpoolAdjustModal = useCallback((spool: ISpool) => {
         setCurSpool(spool);
+        setFailure(null);
+        setMeasurementType((type) => (type === "measured_weight" && !canBeWeighed(spool) ? "length" : type));
         setTimeout(() => {
             inputNumberRef.current?.focus();
         }, 0);
@@ -227,12 +242,17 @@ export function useSpoolAdjustModal() {
                 return;
             }
 
-            if (measurementType === "length") {
-                await useSpoolFilament(curSpool, value, undefined);
-            } else if (measurementType === "weight") {
-                await useSpoolFilament(curSpool, undefined, value);
-            } else {
-                await useSpoolFilamentMeasure(curSpool, value);
+            try {
+                if (measurementType === "length") {
+                    await useSpoolFilament(curSpool, value, undefined);
+                } else if (measurementType === "weight") {
+                    await useSpoolFilament(curSpool, undefined, value);
+                } else {
+                    await useSpoolFilamentMeasure(curSpool, value);
+                }
+            } catch (error) {
+                setFailure(error instanceof Response ? error.status : 0);
+                return;
             }
 
             setCurSpool(null);
@@ -249,7 +269,9 @@ export function useSpoolAdjustModal() {
                         >
                             <Radio.Button value="length">{t("spool.form.measurement_type.length")}</Radio.Button>
                             <Radio.Button value="weight">{t("spool.form.measurement_type.weight")}</Radio.Button>
-                            <Radio.Button value="measured_weight">{t("spool.fields.measured_weight")}</Radio.Button>
+                            <Radio.Button value="measured_weight" disabled={!canBeWeighed(curSpool)}>
+                                {t("spool.fields.measured_weight")}
+                            </Radio.Button>
                         </Radio.Group>
                     </Form.Item>
                     <Form.Item label={t("spool.form.adjust_filament_value")} name="filament_value">
@@ -257,9 +279,12 @@ export function useSpoolAdjustModal() {
                                      addonAfter={measurementType === "length" ? "mm" : "g"}/>
                     </Form.Item>
                 </Form>
+                {failure !== null && (
+                    <Alert type="error" showIcon message={t("notifications.error", {statusCode: failure})}/>
+                )}
             </Modal>
         );
-    }, [curSpool, measurementType, t]);
+    }, [curSpool, failure, form, measurementType, t]);
 
     return {
         openSpoolAdjustModal,
