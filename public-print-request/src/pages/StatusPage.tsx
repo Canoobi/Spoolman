@@ -6,6 +6,7 @@ import {AppLayout} from "../components/AppLayout";
 import {PageCard} from "../components/PageCard";
 import {RequestForm} from "../components/RequestForm";
 import {ReadonlyFieldGrid} from "../components/ReadonlyFieldGrid";
+import {RequestFiles} from "../components/RequestFiles";
 import {StatusTag} from "../components/StatusTag";
 import {getFormData, getPrintRequest, updatePrintRequest} from "../api/printRequest";
 import type {PublicFormDataResponse, PublicPrintRequestPayload, PublicPrintRequestResponse} from "../types/api";
@@ -33,6 +34,7 @@ export function StatusPage() {
     const [loading, setLoading] = useState(true);
     const [submitLoading, setSubmitLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [submitError, setSubmitError] = useState<string | null>(null);
     const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
     const isEditable = useMemo(() => {
@@ -89,7 +91,7 @@ export function StatusPage() {
         if (!publicId) return;
 
         setSubmitLoading(true);
-        setError(null);
+        setSubmitError(null);
         setSaveSuccess(null);
 
         try {
@@ -103,9 +105,9 @@ export function StatusPage() {
                     typeof err.response?.data?.detail === "string"
                         ? err.response.data.detail
                         : null;
-                setError(detail ?? "Änderungen konnten nicht gespeichert werden.");
+                setSubmitError(detail ?? "Änderungen konnten nicht gespeichert werden.");
             } else {
-                setError("Änderungen konnten nicht gespeichert werden.");
+                setSubmitError("Änderungen konnten nicht gespeichert werden.");
             }
         } finally {
             setSubmitLoading(false);
@@ -208,6 +210,10 @@ export function StatusPage() {
                             />
                         </PageCard>
 
+                        <PageCard title="Dateien">
+                            <RequestFiles request={request} editable={isEditable} onChange={setRequest}/>
+                        </PageCard>
+
                         <PageCard title="Änderungen durch Auftraggeber">
                             {isEditable && formData ? (
                                 <>
@@ -220,7 +226,7 @@ export function StatusPage() {
                                         initialValues={request}
                                         submitText="Änderungen speichern"
                                         loading={submitLoading}
-                                        error={null}
+                                        error={submitError}
                                         onSubmit={handleUpdate}
                                     />
                                 </>

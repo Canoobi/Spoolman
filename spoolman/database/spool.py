@@ -402,6 +402,8 @@ async def measure(db: AsyncSession, spool_id: int, weight: float) -> models.Spoo
 
     if initial_weight is None or initial_weight == 0:
         raise SpoolMeasureError("Initial weight is not set.")
+    if spool_weight is None:
+        raise SpoolMeasureError("Weight of the empty spool is not set.")
 
     initial_gross_weight = initial_weight + spool_weight
 

@@ -21,6 +21,11 @@ function formatCurrency(value?: number | null, currency?: string | null): string
     }
 }
 
+function formatAmount(value: number | null | undefined, unit: string): string {
+    if (value == null) return "—";
+    return `${new Intl.NumberFormat("de-DE", {maximumFractionDigits: 2}).format(value)} ${unit}`;
+}
+
 function formatPercent(value?: number): string {
     if (value == null) return "—";
     return new Intl.NumberFormat("de-DE", {
@@ -131,9 +136,9 @@ export function InvoicePage() {
                             <div><strong>Kontakt:</strong> {request.requester_contact || "—"}</div>
                             <div><strong>Drucker:</strong> {cost.printer?.name || "—"}</div>
                             <div><strong>Filament:</strong> {filamentLabel}</div>
-                            <div><strong>Druckzeit:</strong> {cost.print_time_hours != null ? `${cost.print_time_hours} h` : "—"}</div>
-                            <div><strong>Arbeitszeit:</strong> {cost.labor_time_hours != null ? `${cost.labor_time_hours} h` : "—"}</div>
-                            <div><strong>Filamentgewicht:</strong> {cost.filament_weight_g != null ? `${cost.filament_weight_g} g` : "—"}</div>
+                            <div><strong>Druckzeit:</strong> {formatAmount(cost.print_time_hours, "h")}</div>
+                            <div><strong>Arbeitszeit:</strong> {formatAmount(cost.labor_time_hours, "h")}</div>
+                            <div><strong>Filamentgewicht:</strong> {formatAmount(cost.filament_weight_g, "g")}</div>
 
                             <Divider/>
 
@@ -154,7 +159,7 @@ export function InvoicePage() {
                             {cost.notes && (
                                 <>
                                     <Divider/>
-                                    <Typography.Paragraph>
+                                    <Typography.Paragraph style={{whiteSpace: "pre-line"}}>
                                         <strong>Notizen:</strong><br/>
                                         {cost.notes}
                                     </Typography.Paragraph>

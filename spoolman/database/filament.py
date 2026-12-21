@@ -183,6 +183,15 @@ async def update(
 async def delete(db: AsyncSession, filament_id: int) -> None:
     """Delete a filament object."""
     filament = await get_by_id(db, filament_id)
+    # SQLite does not enforce foreign keys here and reuses the ID, so nothing may keep pointing at it.
+    await db.execute(
+        sqlalchemy.delete(models.PrintRequestFilament).where(models.PrintRequestFilament.filament_id == filament_id),
+    )
+    await db.execute(
+        sqlalchemy.update(models.CostCalculation)
+        .where(models.CostCalculation.filament_id == filament_id)
+        .values(filament_id=None),
+    )
     await db.delete(filament)
     try:
         await db.commit()  # Flush immediately so any errors are propagated in this request.

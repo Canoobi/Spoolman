@@ -17,6 +17,7 @@ from spoolman import env, externaldb
 from spoolman.api.v1.router import app as v1_app
 from spoolman.client import SinglePageApplication
 from spoolman.database import database
+from spoolman.foreign_websites import ForeignWebsiteGuard
 from spoolman.prometheus.metrics import registry
 
 # Define a console logger
@@ -105,31 +106,18 @@ app.mount(base_path, app=SinglePageApplication(directory="client/dist", base_pat
 
 
 def add_cors_middleware() -> None:
-    """Add CORS middleware to the FastAPI app based on environment settings."""
-    origins: list[str] = []
-
-    if env.is_debug_mode():
-        logger.warning("Running in debug mode, allowing local frontend origins.")
-        origins = [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ]
-    elif env.is_cors_defined():
-        cors_origins = env.get_cors_origin()
-        if cors_origins:
-            logger.info("CORS origins defined: %s", cors_origins)
-            origins = cors_origins
-        else:
-            logger.warning("CORS origins are not defined, no CORS will be applied.")
-    else:
-        logger.warning(
-            "SPOOLMAN_CORS_ORIGIN is not set, allowing all origins by default. "
-            "Set SPOOLMAN_CORS_ORIGIN to a comma-separated allowlist to restrict CORS.",
-        )
-        origins = ["*"]
-
+    """Decide what other websites may do, based on environment settings."""
+    origins = env.get_allowed_cors_origins()
+    app.add_middleware(
+        ForeignWebsiteGuard,
+        allowed_origins=origins,
+        # Has a login of its own, and its cookie is not sent along by other websites.
+        unguarded_path=env.get_base_path() + "/api/v1/print-request/public/",
+    )
     if not origins:
         return
+
+    logger.info("Allowing these other websites to access the API: %s", ", ".join(origins))
 
     app.add_middleware(
         CORSMiddleware,

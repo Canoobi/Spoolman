@@ -577,6 +577,12 @@ class PrintRequestFilamentInfo(BaseModel):
     color_hex: Optional[str] = None
 
 
+class PrintRequestFileInfo(BaseModel):
+    id: int
+    name: str
+    size: int
+
+
 class PrintRequestBase(BaseModel):
     requester_name: str = Field(min_length=1, max_length=128)
     requester_contact: Optional[str] = Field(default=None, max_length=256)
@@ -716,6 +722,7 @@ class PrintRequestResponse(BaseModel):
     internal_notes: Optional[str]
 
     filaments: list[PrintRequestFilamentInfo] = Field(default_factory=list)
+    files: list[PrintRequestFileInfo] = Field(default_factory=list)
     cost_calculation: Optional[CostCalculation] = None
 
 
@@ -755,6 +762,7 @@ class PublicPrintRequestResponse(BaseModel):
     rejection_reason: Optional[str]
 
     filaments: list[PrintRequestFilamentInfo] = Field(default_factory=list)
+    files: list[PrintRequestFileInfo] = Field(default_factory=list)
     cost_calculation: Optional[CostCalculation] = None
 
 

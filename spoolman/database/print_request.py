@@ -8,12 +8,31 @@ from sqlalchemy.orm import selectinload
 
 from spoolman.api.v1 import models as api_models
 from spoolman.database import models
+from spoolman.database.utils import SortOrder
 from spoolman.exceptions import ItemNotFoundError
 from spoolman import env
 
 
+SORTABLE_FIELDS = ("created_at", "status")
+
+
 def now_for_print_requests() -> datetime:
     return datetime.now(env.get_print_request_timezone()).replace(tzinfo=None)
+
+
+def _set_status(obj: models.PrintRequest, status: str) -> None:
+    """Set the status and the date that belongs to it. Setting the same status again changes nothing."""
+    if obj.status == status:
+        return
+
+    now = now_for_print_requests()
+    obj.status = status
+    if status == "Abgelehnt":
+        obj.rejected_at = now
+    elif status == "Abgeschlossen":
+        obj.completed_at = now
+    if status in ("Offen", "In Bearbeitung", "Hergestellt", "Abgeschlossen") and obj.accepted_at is None:
+        obj.accepted_at = now
 
 
 def _print_request_load_options():
@@ -34,10 +53,10 @@ def _validate_filament_selection(
         other_filament_description: Optional[str],
 ) -> None:
     if not filament_ids and not other_filament_requested:
-        raise ValueError("At least one filament must be selected or other_filament_requested must be true.")
+        raise ValueError("Bitte mindestens ein Filament wählen oder 'Anderes Filament' aktivieren.")
 
     if other_filament_requested and not other_filament_description:
-        raise ValueError("other_filament_description is required when other_filament_requested is true.")
+        raise ValueError("Bitte gewünschtes Filament beschreiben.")
 
 
 async def _get_filaments_by_ids(db: AsyncSession, filament_ids: list[int]) -> list[models.Filament]:
@@ -50,7 +69,7 @@ async def _get_filaments_by_ids(db: AsyncSession, filament_ids: list[int]) -> li
     filaments = list(result.unique().scalars().all())
 
     if len(filaments) != len(set(filament_ids)):
-        raise ValueError("One or more filament IDs are invalid.")
+        raise ValueError("Mindestens ein gewähltes Filament gibt es nicht mehr. Bitte die Seite neu laden und neu wählen.")
 
     return filaments
 
@@ -192,14 +211,24 @@ async def list_print_requests(
         db: AsyncSession,
         skip: int = 0,
         limit: int = 100,
+        statuses: Optional[list[str]] = None,
+        sort_by: Optional[dict[str, SortOrder]] = None,
 ) -> tuple[list[models.PrintRequest], int]:
-    total_result = await db.execute(select(func.count(models.PrintRequest.id)))
+    conditions = [models.PrintRequest.status.in_(statuses)] if statuses else []
+    total_result = await db.execute(select(func.count(models.PrintRequest.id)).where(*conditions))
     total = int(total_result.scalar_one())
 
+    order = [
+        getattr(models.PrintRequest, field).asc()
+        if direction == SortOrder.ASC
+        else getattr(models.PrintRequest, field).desc()
+        for field, direction in (sort_by or {}).items()
+    ]
     result = await db.execute(
         select(models.PrintRequest)
+        .where(*conditions)
         .options(*_print_request_load_options())
-        .order_by(models.PrintRequest.created_at.desc())
+        .order_by(*order, models.PrintRequest.created_at.desc(), models.PrintRequest.id.desc())
         .offset(skip)
         .limit(limit)
     )
@@ -215,7 +244,7 @@ async def update_print_request_public(
     obj = await get_print_request_by_public_id(db, public_id)
 
     if obj.status not in api_models.PRINT_REQUEST_PUBLIC_EDITABLE_STATUS_VALUES:
-        raise ValueError("This print request can no longer be edited by the requester.")
+        raise ValueError("Dieser Auftrag kann nicht mehr bearbeitet werden.")
 
     _validate_filament_selection(
         filament_ids=data.filament_ids,
@@ -252,6 +281,39 @@ async def update_print_request_public(
     await db.commit()
     await db.refresh(obj)
     return await get_print_request(db, obj.id)
+
+
+async def add_file(
+        db: AsyncSession,
+        obj: models.PrintRequest,
+        *,
+        name: str,
+        size: int,
+        stored_name: str,
+) -> models.PrintRequest:
+    now = now_for_print_requests()
+    obj.files.append(models.PrintRequestFile(created_at=now, name=name, size=size, stored_name=stored_name))
+    obj.updated_at = now
+    await db.commit()
+    return await get_print_request(db, obj.id)
+
+
+async def remove_file(
+        db: AsyncSession,
+        obj: models.PrintRequest,
+        file: models.PrintRequestFile,
+) -> models.PrintRequest:
+    obj.files.remove(file)
+    obj.updated_at = now_for_print_requests()
+    await db.commit()
+    return await get_print_request(db, obj.id)
+
+
+def get_file(obj: models.PrintRequest, file_id: int) -> models.PrintRequestFile:
+    for file in obj.files:
+        if file.id == file_id:
+            return file
+    raise ItemNotFoundError(f"File with ID {file_id} was not found.")
 
 
 async def update_print_request_internal(
@@ -321,9 +383,7 @@ async def update_print_request_internal(
         await _set_filaments(db, obj, data.filament_ids)
 
     if data.status is not None:
-        obj.status = data.status
-        if data.status == "Abgeschlossen" and obj.completed_at is None:
-            obj.completed_at = now_for_print_requests()
+        _set_status(obj, data.status)
 
     await db.commit()
     await db.refresh(obj)
@@ -334,9 +394,7 @@ async def accept_print_request(db: AsyncSession, request_id: int) -> models.Prin
     obj = await get_print_request(db, request_id)
 
     obj.updated_at = now_for_print_requests()
-    obj.status = "Offen"
-    if obj.accepted_at is None:
-        obj.accepted_at = now_for_print_requests()
+    _set_status(obj, "Offen")
 
     await db.commit()
     await db.refresh(obj)
@@ -351,9 +409,7 @@ async def reject_print_request(
     obj = await get_print_request(db, request_id)
 
     obj.updated_at = now_for_print_requests()
-    obj.status = "Abgelehnt"
-    if obj.rejected_at is None:
-        obj.rejected_at = now_for_print_requests()
+    _set_status(obj, "Abgelehnt")
     if rejection_reason is not None:
         obj.rejection_reason = rejection_reason
 

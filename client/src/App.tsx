@@ -12,12 +12,13 @@ import {ConfigProvider} from "antd";
 import {Locale} from "antd/es/locale";
 import {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
-import {BrowserRouter, Outlet, Route, Routes} from "react-router";
+import {BrowserRouter, Outlet, Route, Routes, useLocation} from "react-router";
 import dataProvider from "./components/dataProvider";
 import {Favicon} from "./components/favicon";
 import {SpoolmanLayout} from "./components/layout";
 import liveProvider from "./components/liveProvider";
 import SpoolmanNotificationProvider from "./components/notificationProvider";
+import {PageErrorBoundary} from "./components/pageErrorBoundary";
 import {ColorModeContextProvider} from "./contexts/color-mode";
 import {languages} from "./i18n";
 import {getAPIURL, getBasePath} from "./utils/url";
@@ -36,6 +37,12 @@ const LoadableResourcePage = loadable(
         cacheKey: (props: ResourcePageProps) => `${props.resource}-${props.page}-${props.mode ?? ""}`,
     }
 );
+
+/** "Save and Add" navigates to this page again. The new key makes it start with an empty form. */
+function CreatePage({resource}: Pick<ResourcePageProps, "resource">) {
+    const {key} = useLocation();
+    return <LoadableResourcePage key={key} resource={resource} page="create" mode="create"/>;
+}
 
 interface LoadablePageProps {
     name: string;
@@ -225,7 +232,9 @@ function App() {
                                 <Route
                                     element={
                                         <SpoolmanLayout>
-                                            <Outlet/>
+                                            <PageErrorBoundary>
+                                                <Outlet/>
+                                            </PageErrorBoundary>
                                         </SpoolmanLayout>
                                     }
                                 >
@@ -234,8 +243,7 @@ function App() {
                                         <Route index element={<LoadableResourcePage resource="spools" page="list"/>}/>
                                         <Route
                                             path="create"
-                                            element={<LoadableResourcePage resource="spools" page="create"
-                                                                           mode="create"/>}
+                                            element={<CreatePage resource="spools"/>}
                                         />
                                         <Route
                                             path="clone/:id"
@@ -253,8 +261,7 @@ function App() {
                                                element={<LoadableResourcePage resource="filaments" page="list"/>}/>
                                         <Route
                                             path="create"
-                                            element={<LoadableResourcePage resource="filaments" page="create"
-                                                                           mode="create"/>}
+                                            element={<CreatePage resource="filaments"/>}
                                         />
                                         <Route
                                             path="clone/:id"
@@ -270,8 +277,7 @@ function App() {
                                         <Route index element={<LoadableResourcePage resource="vendors" page="list"/>}/>
                                         <Route
                                             path="create"
-                                            element={<LoadableResourcePage resource="vendors" page="create"
-                                                                           mode="create"/>}
+                                            element={<CreatePage resource="vendors"/>}
                                         />
                                         <Route
                                             path="clone/:id"
@@ -287,8 +293,7 @@ function App() {
                                         <Route index element={<LoadableResourcePage resource="printers" page="list"/>}/>
                                         <Route
                                             path="create"
-                                            element={<LoadableResourcePage resource="printers" page="create"
-                                                                           mode="create"/>}
+                                            element={<CreatePage resource="printers"/>}
                                         />
                                         <Route path="edit/:id"
                                                element={<LoadableResourcePage resource="printers" page="edit"/>}/>

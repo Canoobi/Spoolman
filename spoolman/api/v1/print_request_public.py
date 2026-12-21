@@ -12,13 +12,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from spoolman import env
+from spoolman import env, print_request_files
 from spoolman.api.v1 import models as api_models
 from spoolman.database import models
 from spoolman.database import print_request as print_request_db
 from spoolman.database.database import get_db_session
+from spoolman.login_limit import LoginLimiter, client_key
 
 COOKIE_NAME = "spoolman_pr_session"
+
+login_limiter = LoginLimiter(attempts=10, window=15 * 60)
 
 router = APIRouter(prefix="/print-request/public", tags=["print-request-public"])
 
@@ -55,7 +58,8 @@ def _verify_cookie_token(token: str) -> bool:
         return False
 
     expected = _sign(_get_cookie_secret(), payload)
-    return hmac.compare_digest(signature, expected)
+    # compare_digest only takes str that is pure ASCII, and the cookie is whatever the client sent.
+    return hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _get_public_session(request: Request) -> dict:
@@ -146,6 +150,9 @@ def _to_cost_calculation_response(
 
 
 def _to_public_response(obj, *, include_paid: bool = False) -> api_models.PublicPrintRequestResponse:
+    # A withdrawn rejection or completion stays visible for the admin, but no longer concerns the requester.
+    rejected = obj.status == "Abgelehnt"
+    completed = obj.status == "Abgeschlossen"
     return api_models.PublicPrintRequestResponse(
         public_id=obj.public_id,
         created_at=obj.created_at,
@@ -166,10 +173,11 @@ def _to_public_response(obj, *, include_paid: bool = False) -> api_models.Public
         comment=obj.comment,
         status=obj.status,
         accepted_at=obj.accepted_at,
-        rejected_at=obj.rejected_at,
-        completed_at=obj.completed_at,
-        rejection_reason=obj.rejection_reason,
-        filaments=[_to_filament_info(item.filament) for item in obj.filaments],
+        rejected_at=obj.rejected_at if rejected else None,
+        completed_at=obj.completed_at if completed else None,
+        rejection_reason=obj.rejection_reason if rejected else None,
+        filaments=[_to_filament_info(item.filament) for item in obj.filaments if item.filament is not None],
+        files=[api_models.PrintRequestFileInfo(id=file.id, name=file.name, size=file.size) for file in obj.files],
         cost_calculation=_to_cost_calculation_response(obj.cost_calculation, include_paid=include_paid),
     )
 
@@ -211,6 +219,15 @@ def _ensure_request_access(session_data: dict, obj: models.PrintRequest) -> None
 
 @router.post("/login")
 async def login(request: Request, body: api_models.PublicPrintRequestLoginRequest):
+    visitor = client_key(request.headers.get("X-Forwarded-For"), request.client.host if request.client else None)
+    retry_after = login_limiter.retry_after(visitor)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many wrong passwords.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     password_value = body.password.get_secret_value()
     named_passwords = env.get_print_request_user_passwords()
 
@@ -225,8 +242,10 @@ async def login(request: Request, body: api_models.PublicPrintRequestLoginReques
         if not expected_password:
             raise HTTPException(status_code=500, detail="Public print request password is not configured.")
         if password_value != expected_password:
+            login_limiter.record_failure(visitor)
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
+    login_limiter.record_success(visitor)
     response = JSONResponse(content={"message": "OK"})
     is_https_request = request.url.scheme == "https"
     response.set_cookie(
@@ -316,7 +335,11 @@ async def create_print_request(
     if requester_name:
         body = body.model_copy(update={"requester_name": requester_name})
 
-    obj = await print_request_db.create_print_request(db, body)
+    try:
+        obj = await print_request_db.create_print_request(db, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
     return JSONResponse(
         status_code=status.HTTP_201_CREATED,
         content=jsonable_encoder(_to_public_response(obj, include_paid=bool(requester_name))),
@@ -364,3 +387,66 @@ async def update_print_request(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return JSONResponse(content=jsonable_encoder(_to_public_response(obj, include_paid=bool(requester_name))))
+
+
+async def _get_editable_request(public_id: str, request: Request, db: AsyncSession) -> models.PrintRequest:
+    obj = await print_request_db.get_print_request_by_public_id(db, public_id)
+    _ensure_request_access(_get_public_session(request), obj)
+    if obj.status not in api_models.PRINT_REQUEST_PUBLIC_EDITABLE_STATUS_VALUES:
+        raise HTTPException(status_code=409, detail="Dieser Auftrag kann nicht mehr bearbeitet werden.")
+    return obj
+
+
+@router.post("/{public_id}/files")
+async def attach_file(
+        public_id: str,
+        name: str,
+        request: Request,
+        _session: None = Depends(require_public_session),
+        db: AsyncSession = Depends(get_db_session),
+):
+    """Attach a file. The request body is the plain content of the file."""
+    obj = await _get_editable_request(public_id, request, db)
+    try:
+        clean_name = print_request_files.clean_name(name)
+        if len(obj.files) >= print_request_files.MAX_FILES:
+            raise print_request_files.FileRefusedError(
+                f"Mehr als {print_request_files.MAX_FILES} Dateien pro Auftrag gehen nicht.",
+            )
+        stored_name, size = await print_request_files.store(request.stream())
+    except print_request_files.FileRefusedError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except print_request_files.FileTooLargeError as exc:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+    except print_request_files.StorageFullError as exc:
+        raise HTTPException(status_code=status.HTTP_507_INSUFFICIENT_STORAGE, detail=str(exc)) from exc
+
+    try:
+        obj = await print_request_db.add_file(db, obj, name=clean_name, size=size, stored_name=stored_name)
+    except BaseException:
+        print_request_files.remove(stored_name)
+        raise
+
+    include_paid = bool(_get_public_session(request).get("requester_name"))
+    return JSONResponse(
+        status_code=status.HTTP_201_CREATED,
+        content=jsonable_encoder(_to_public_response(obj, include_paid=include_paid)),
+    )
+
+
+@router.delete("/{public_id}/files/{file_id}")
+async def remove_file(
+        public_id: str,
+        file_id: int,
+        request: Request,
+        _session: None = Depends(require_public_session),
+        db: AsyncSession = Depends(get_db_session),
+):
+    obj = await _get_editable_request(public_id, request, db)
+    file = print_request_db.get_file(obj, file_id)
+    stored_name = file.stored_name
+    obj = await print_request_db.remove_file(db, obj, file)
+    print_request_files.remove(stored_name)
+
+    include_paid = bool(_get_public_session(request).get("requester_name"))
+    return JSONResponse(content=jsonable_encoder(_to_public_response(obj, include_paid=include_paid)))

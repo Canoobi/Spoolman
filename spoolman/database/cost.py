@@ -22,6 +22,15 @@ from spoolman.ws import websocket_manager
 
 logger = logging.getLogger(__name__)
 
+
+async def _get_filament(db: AsyncSession, filament_id: int) -> models.Filament:
+    """Get a filament together with its vendor, which the response needs and cannot load later on."""
+    filament = await db.get(models.Filament, filament_id, options=[joinedload(models.Filament.vendor)])
+    if filament is None:
+        raise ItemNotFoundError(f"No filament with ID {filament_id} found.")
+    return filament
+
+
 async def _get_print_request_for_link(
         db: AsyncSession,
         print_request_id: int,
@@ -76,9 +85,7 @@ async def create(
     if printer_id is not None:
         printer_obj = await printer_db.get_by_id(db, printer_id)
     if filament_id is not None:
-        filament_obj = await db.get(models.Filament, filament_id)
-        if filament_obj is None:
-            raise ItemNotFoundError(f"No filament with ID {filament_id} found.")
+        filament_obj = await _get_filament(db, filament_id)
     if print_request_id is not None:
         print_request_obj = await _get_print_request_for_link(db, print_request_id)
 
@@ -180,72 +187,26 @@ async def update(
         *,
         db: AsyncSession,
         calculation_id: int,
-        printer_id: Optional[int] = None,
-        filament_id: Optional[int] = None,
-        print_request_id: Optional[int] = None,
-        print_time_hours: Optional[float] = None,
-        labor_time_hours: Optional[float] = None,
-        filament_weight_g: Optional[float] = None,
-        material_cost: Optional[float] = None,
-        energy_cost: Optional[float] = None,
-        energy_cost_per_kwh: Optional[float] = None,
-        depreciation_cost: Optional[float] = None,
-        labor_cost: Optional[float] = None,
-        labor_cost_per_hour: Optional[float] = None,
-        consumables_cost: Optional[float] = None,
-        failure_rate: Optional[float] = None,
-        markup_rate: Optional[float] = None,
-        base_price: Optional[float] = None,
-        uplifted_price: Optional[float] = None,
-        final_price: Optional[float] = None,
-        paid: Optional[bool] = None,
-        currency: Optional[str] = None,
-        item_names: Optional[str] = None,
-        notes: Optional[str] = None,
+        data: dict,
 ) -> models.CostCalculation:
-    """Update a cost calculation."""
+    """Update the fields named in data. A None clears the field, a field that is left out keeps its value."""
     calculation = await get_by_id(db, calculation_id)
-    if printer_id is not None:
-        calculation.printer = await printer_db.get_by_id(db, printer_id)
-    if filament_id is not None:
-        filament_obj = await db.get(models.Filament, filament_id)
-        if filament_obj is None:
-            raise ItemNotFoundError(f"No filament with ID {filament_id} found.")
-        calculation.filament = filament_obj
-    if print_request_id is not None:
-        calculation.print_request = await _get_print_request_for_link(
-            db,
-            print_request_id,
-            calculation_id=calculation_id,
-        )
-
-    calculation.print_time_hours = print_time_hours if print_time_hours is not None else calculation.print_time_hours
-    calculation.labor_time_hours = labor_time_hours if labor_time_hours is not None else calculation.labor_time_hours
-    calculation.filament_weight_g = (
-        filament_weight_g if filament_weight_g is not None else calculation.filament_weight_g
-    )
-    calculation.material_cost = material_cost if material_cost is not None else calculation.material_cost
-    calculation.energy_cost = energy_cost if energy_cost is not None else calculation.energy_cost
-    calculation.energy_cost_per_kwh = (
-        energy_cost_per_kwh if energy_cost_per_kwh is not None else calculation.energy_cost_per_kwh
-    )
-    calculation.depreciation_cost = (
-        depreciation_cost if depreciation_cost is not None else calculation.depreciation_cost
-    )
-    calculation.labor_cost = labor_cost if labor_cost is not None else calculation.labor_cost
-    calculation.labor_cost_per_hour = (
-        labor_cost_per_hour if labor_cost_per_hour is not None else calculation.labor_cost_per_hour
-    )
-    calculation.consumables_cost = consumables_cost if consumables_cost is not None else calculation.consumables_cost
-    calculation.failure_rate = failure_rate if failure_rate is not None else calculation.failure_rate
-    calculation.markup_rate = markup_rate if markup_rate is not None else calculation.markup_rate
-    calculation.base_price = base_price if base_price is not None else calculation.base_price
-    calculation.uplifted_price = uplifted_price if uplifted_price is not None else calculation.uplifted_price
-    calculation.final_price = final_price if final_price is not None else calculation.final_price
-    calculation.paid = paid if paid is not None else calculation.paid
-    calculation.currency = currency if currency is not None else calculation.currency
-    calculation.item_names = item_names if item_names is not None else calculation.item_names
-    calculation.notes = notes if notes is not None else calculation.notes
+    for key, value in data.items():
+        if key == "printer_id":
+            calculation.printer = None if value is None else await printer_db.get_by_id(db, value)
+        elif key == "filament_id":
+            calculation.filament = None if value is None else await _get_filament(db, value)
+        elif key == "print_request_id":
+            calculation.print_request_id = (
+                None
+                if value is None
+                else (await _get_print_request_for_link(db, value, calculation_id=calculation_id)).id
+            )
+        elif key == "paid":
+            if value is not None:
+                calculation.paid = value
+        else:
+            setattr(calculation, key, value)
     await db.commit()
     loaded_calculation = await get_by_id(db, calculation.id)
     await cost_changed(loaded_calculation, EventType.UPDATED)

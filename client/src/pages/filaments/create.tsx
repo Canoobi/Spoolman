@@ -4,8 +4,8 @@ import {Button, ColorPicker, Form, Input, InputNumber, Radio, Select, Typography
 import TextArea from "antd/es/input/TextArea";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
-import {useEffect, useState} from "react";
-import {ExtraFieldFormItem, ParsedExtras, StringifiedExtras} from "../../components/extraFields";
+import {useState} from "react";
+import {ExtraFieldFormItem, ParsedExtras, StringifiedExtras, useExtraFieldDefaults} from "../../components/extraFields";
 import {FilamentImportModal} from "../../components/filamentImportModal";
 import {MultiColorPicker} from "../../components/multiColorPicker";
 import {formatNumberOnUserInput, numberParser, numberParserAllowEmpty} from "../../utils/parsing";
@@ -39,7 +39,9 @@ export const FilamentCreate: React.FC<IResourceComponentsProps & CreateOrClonePr
         HttpError,
         IFilamentRequest,
         IFilamentParsedExtras
-    >();
+    >({
+        redirect: false,
+    });
 
     if (!formProps.initialValues) {
         formProps.initialValues = {};
@@ -91,16 +93,7 @@ export const FilamentCreate: React.FC<IResourceComponentsProps & CreateOrClonePr
         });
     };
 
-    // Use useEffect to update the form's initialValues when the extra fields are loaded
-    // This is necessary because the form is rendered before the extra fields are loaded
-    useEffect(() => {
-        extraFields.data?.forEach((field) => {
-            if (formProps.initialValues && field.default_value) {
-                const parsedValue = JSON.parse(field.default_value as string);
-                form.setFieldsValue({extra: {[field.key]: parsedValue}});
-            }
-        });
-    }, [form, extraFields.data, formProps.initialValues]);
+    useExtraFieldDefaults(form, extraFields.data, formLoading);
 
     return (
         <Create

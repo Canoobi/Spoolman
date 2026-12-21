@@ -4,6 +4,7 @@ import {Link} from "react-router-dom";
 import axios from "axios";
 import {AppLayout} from "../components/AppLayout";
 import {PageCard} from "../components/PageCard";
+import {RequestFiles} from "../components/RequestFiles";
 import {RequestForm} from "../components/RequestForm";
 import {createPrintRequest, getFormData} from "../api/printRequest";
 import type {
@@ -13,7 +14,7 @@ import type {
     PublicPrintRequestPayload,
     PublicPrintRequestResponse,
 } from "../types/api";
-import {buildStatusUrl, formatDateTime} from "../utils/format";
+import {buildLoginUrl, buildStatusUrl, formatDateTime} from "../utils/format";
 
 function formatCurrency(value?: number | null, currency?: string | null): string {
     if (value == null) return "Noch nicht verfügbar";
@@ -119,14 +120,19 @@ export function RequestPage() {
     return (
         <AppLayout
             title="3D-Druckauftrag einreichen"
-            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink."
+            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink und kannst Dateien anhängen."
         >
             <Space direction="vertical" size={16} style={{width: "100%"}}>
                 {createdRequest && (
                     <PageCard title="Auftrag erfolgreich erstellt">
                         <Typography.Paragraph>
-                            Dein Auftrag wurde gespeichert.
+                            Dein Auftrag wurde gespeichert. Hier kannst du noch Dateien anhängen, zum Beispiel das
+                            Modell. Auf der Statusseite geht das auch später.
                         </Typography.Paragraph>
+
+                        <div style={{marginBottom: 16}}>
+                            <RequestFiles request={createdRequest} editable onChange={setCreatedRequest}/>
+                        </div>
 
                         <div className="success-link-box">
                             <Typography.Text strong>Statuslink:</Typography.Text>
@@ -152,7 +158,20 @@ export function RequestPage() {
                 {loading && <Alert type="info" showIcon message="Formulardaten werden geladen ..."/>}
 
                 {!loading && error && !formData && (
-                    <Alert type="error" showIcon message={error}/>
+                    <Alert
+                        type="error"
+                        showIcon
+                        message={error}
+                        action={
+                            error.includes("Nicht angemeldet") ? (
+                                <Link to={buildLoginUrl()}>
+                                    <Button type="primary" size="small">
+                                        Zur Anmeldung
+                                    </Button>
+                                </Link>
+                            ) : undefined
+                        }
+                    />
                 )}
 
                 {!loading && formData?.session.requester_name_locked && (
@@ -226,6 +245,7 @@ export function RequestPage() {
 
                 {!loading && formData && (
                     <RequestForm
+                        key={createdRequest?.public_id}
                         formData={formData}
                         submitText="Auftrag absenden"
                         loading={submitLoading}

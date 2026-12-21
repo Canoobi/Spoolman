@@ -207,11 +207,28 @@ class PrintRequest(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    files: Mapped[list["PrintRequestFile"]] = relationship(
+        "PrintRequestFile",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="PrintRequestFile.id",
+    )
     cost_calculation: Mapped[Optional["CostCalculation"]] = relationship(
         "CostCalculation",
         back_populates="print_request",
         uselist=False,
     )
+
+
+class PrintRequestFile(Base):
+    __tablename__ = "print_request_file"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("print_request.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    stored_name: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
 class PrintRequestFilament(Base):

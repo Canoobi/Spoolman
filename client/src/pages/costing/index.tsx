@@ -48,6 +48,17 @@ import {getCurrencySymbol, useCurrency, useCurrencyFormatter} from "../../utils/
 
 const {Title, Paragraph} = Typography;
 
+const NOTES_MAX_LENGTH = 1024;
+const ITEM_NAMES_MAX_LENGTH = 512;
+
+// The rates are stored as factors. Multiplying one by 100 shows 0.07 as 7.000000000000001.
+// While typing the input is left as it is, otherwise the comma of "7,5" is taken away right after the 7.
+const formatPercentInput = (value?: number | string, info?: { userTyping: boolean; input: string }) =>
+    info?.userTyping ? info.input : `${Number((Number(value ?? 0) * 100).toFixed(4))}`;
+const parsePercentInput = (value?: string) => Number((Number((value ?? "0").replace(",", ".")) / 100).toFixed(6)) || 0;
+
+const roundPrice = (value: number) => Number(value.toFixed(2));
+
 interface Breakdown {
     material: number;
     energy: number;
@@ -185,7 +196,7 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
 
     const printers = (printerQuery.data?.data as IPrinter[] | undefined) ?? [];
     const filaments = (filamentQuery.data?.data as IFilament[] | undefined) ?? [];
-    const filamentTypeOptions = useMemo<(DefaultOptionType & { filamentIds: number[]; averagePrice?: number })[]>(
+    const filamentTypeOptions = useMemo<(DefaultOptionType & { filamentIds: number[]; averagePricePerGram?: number })[]>(
         () => {
             const types = new Map<
                 string,
@@ -193,9 +204,8 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                     label: string;
                     value: number;
                     filamentIds: number[];
-                    totalPrice: number;
+                    totalPricePerGram: number;
                     priceCount: number;
-                    averagePrice?: number;
                 }
             >();
 
@@ -204,13 +214,15 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                 const materialLabel = (filament.material ?? "Unknown material").trim() || "Unknown material";
                 const key = `${vendorLabel.toLowerCase()}|${materialLabel.toLowerCase()}`;
                 const label = `${vendorLabel} - ${materialLabel}`;
-                const price = typeof filament.price === "number" ? filament.price : undefined;
+                // Per gram, because a 250 g spool and a 1 kg spool of one material cannot share an average price.
+                const pricePerGram =
+                    typeof filament.price === "number" && filament.weight ? filament.price / filament.weight : undefined;
 
                 const existing = types.get(key);
                 if (existing) {
                     existing.filamentIds.push(filament.id);
-                    if (price !== undefined) {
-                        existing.totalPrice += price;
+                    if (pricePerGram !== undefined) {
+                        existing.totalPricePerGram += pricePerGram;
                         existing.priceCount += 1;
                     }
                     return;
@@ -220,8 +232,8 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                     label,
                     value: filament.id,
                     filamentIds: [filament.id],
-                    totalPrice: price ?? 0,
-                    priceCount: price !== undefined ? 1 : 0,
+                    totalPricePerGram: pricePerGram ?? 0,
+                    priceCount: pricePerGram !== undefined ? 1 : 0,
                 });
             });
 
@@ -229,7 +241,7 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                 label: type.label,
                 value: type.value,
                 filamentIds: type.filamentIds,
-                averagePrice: type.priceCount > 0 ? type.totalPrice / type.priceCount : undefined,
+                averagePricePerGram: type.priceCount > 0 ? type.totalPricePerGram / type.priceCount : undefined,
             }));
 
             return options.sort((a, b) => a.label.localeCompare(b.label, undefined, {sensitivity: "base"}));
@@ -237,10 +249,10 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
         [filaments]
     );
     const filamentGroupById = useMemo(() => {
-        const map = new Map<number, { averagePrice?: number }>();
+        const map = new Map<number, { averagePricePerGram?: number }>();
         filamentTypeOptions.forEach((type) => {
             type.filamentIds.forEach((id) => {
-                map.set(id, {averagePrice: type.averagePrice});
+                map.set(id, {averagePricePerGram: type.averagePricePerGram});
             });
         });
         return map;
@@ -258,7 +270,6 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
 
     const computeBreakdownFromValues = (values: CostFormValues) => {
         const printer = printers.find((p) => p.id === values.printer_id);
-        const filament = filaments.find((f) => f.id === values.filament_id);
         const filamentGroup = values.filament_id ? filamentGroupById.get(values.filament_id) : undefined;
 
         const printHours = Number(values.print_time_hours ?? 0);
@@ -270,18 +281,14 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
         const failureRate = values.failure_rate ?? defaultFailure;
         const markupRate = values.markup_rate ?? defaultMarkup;
 
-        const materialPrice = filamentGroup?.averagePrice ?? filament?.price ?? 0;
-        const materialCost =
-            filament && filament.weight
-                ? (weight / filament.weight) * materialPrice
-                : 0;
+        const materialCost = weight * (filamentGroup?.averagePricePerGram ?? 0);
         const energyCost = ((printer?.power_watts ?? 0) / 1000) * printHours * energyRate;
         const depreciationCost = (printer?.depreciation_cost_per_hour ?? 0) * printHours;
         const laborCost = laborHours * laborRate;
         const base = materialCost + energyCost + depreciationCost + laborCost + consumablesCost;
         const uplifted = base * (1 + failureRate) * (1 + markupRate);
         const shouldUpdateFinalPrice = !isFinalPriceManuallySet || values.final_price === undefined;
-        const computedFinalPrice = uplifted;
+        const computedFinalPrice = roundPrice(uplifted);
         const finalPrice = shouldUpdateFinalPrice ? computedFinalPrice : values.final_price ?? computedFinalPrice;
 
         return {
@@ -345,7 +352,7 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
 
         form.setFieldsValue({
             item_names: printRequest.title,
-            notes: buildCostingNotesFromPrintRequest(printRequest, t),
+            notes: buildCostingNotesFromPrintRequest(printRequest, t, NOTES_MAX_LENGTH),
         });
     }, [printRequest, form, t]);
 
@@ -773,11 +780,15 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
         </div>
     ));
 
-    const resetEditing = () => {
+    const cancelEditing = () => {
         if (linkedCostCalculation) {
             handleEdit(linkedCostCalculation);
             return;
         }
+        resetForm();
+    };
+
+    const resetForm = () => {
         setEditingCalculation(null);
         setSuccessMessage(null);
         setIsFinalPriceManuallySet(false);
@@ -819,10 +830,11 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                         invalidates: ["list", "detail"],
                     });
                     void printRequestQuery.refetch();
-                    setSuccessMessage(t("notifications.deleteSuccess", {resource: t("cost.title")}));
+                    // Not cancelEditing: the linked calculation it would return to may be the deleted one.
                     if (editingCalculation?.id === calculation.id) {
-                        resetEditing();
+                        resetForm();
                     }
+                    setSuccessMessage(t("notifications.deleteSuccess", {resource: t("cost.title")}));
                 },
             }
         );
@@ -1028,8 +1040,8 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                                     max={10}
                                     style={{width: "100%"}}
                                     addonAfter="%"
-                                    formatter={(value) => `${Number(value ?? 0) * 100}`}
-                                    parser={(value) => Number(value ?? 0) / 100}
+                                    formatter={formatPercentInput}
+                                    parser={parsePercentInput}
                                 />
                             </Form.Item>
                         </Col>
@@ -1044,8 +1056,8 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                                     max={10}
                                     style={{width: "100%"}}
                                     addonAfter="%"
-                                    formatter={(value) => `${Number(value ?? 0) * 100}`}
-                                    parser={(value) => Number(value ?? 0) / 100}
+                                    formatter={formatPercentInput}
+                                    parser={parsePercentInput}
                                 />
                             </Form.Item>
                         </Col>
@@ -1064,10 +1076,10 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                         <Checkbox>Bezahlt</Checkbox>
                     </Form.Item>
                     <Form.Item label={t("cost.fields.notes")} name="notes">
-                        <Input.TextArea rows={3}/>
+                        <Input.TextArea rows={3} maxLength={NOTES_MAX_LENGTH} showCount/>
                     </Form.Item>
                     <Form.Item label={t("cost.fields.item_names")} name="item_names">
-                        <Input placeholder={t("cost.placeholders.item_names")}/>
+                        <Input placeholder={t("cost.placeholders.item_names")} maxLength={ITEM_NAMES_MAX_LENGTH}/>
                     </Form.Item>
                     <Divider/>
                     <Row gutter={[16, 16]}>
@@ -1121,7 +1133,7 @@ export const CostingPage: React.FC<IResourceComponentsProps> = () => {
                                         : t("cost.actions.save_calculation")}
                                 </Button>
                                 {editingCalculation && (
-                                    <Button onClick={resetEditing}>{t("cost.actions.cancel_edit")}</Button>
+                                    <Button onClick={cancelEditing}>{t("cost.actions.cancel_edit")}</Button>
                                 )}
                                 <Button icon={<FilePdfOutlined/>} onClick={handleExportPdfFromForm}>
                                     {t("cost.actions.export_pdf")}

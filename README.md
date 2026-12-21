@@ -11,7 +11,7 @@ Spoolman ist ein Webservice zur Verwaltung von 3D-Druck-Filamentspulen. Die Anwe
 | Status | Aktiv |
 | Stabilität | Stabil |
 | Produktiv nutzbar | Ja |
-| Letzte bekannte Änderung | 2026-08-11 (Pfad-Weiterleitung `/data` im Public-Print-Request-Nginx) |
+| Letzte bekannte Änderung | 2026-12-21 (Dateien am Druckauftrag, Begrenzung falscher Passwörter, viele Fehlerbehebungen); davor 2026-08-11 (Pfad-Weiterleitung `/data` im Public-Print-Request-Nginx) |
 | Offene Hauptaufgaben | Upstream-Merges, Pflege der Custom-Erweiterungen |
 
 ## Metadaten
@@ -293,6 +293,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 - Printer 1:n CostCalculation
 - PrintRequest 1:1 CostCalculation
 - PrintRequest n:m Filament (über PrintRequestFilament)
+- PrintRequest 1:n PrintRequestFile (angehängte Dateien; der Inhalt liegt unter zufälligem Namen im Datenordner in `print_request_files/`)
 - Vendor/Filament/Spool haben jeweils Extra-Fields (Key-Value)
 
 ## Features
@@ -305,6 +306,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 | Druckerverwaltung | CRUD für 3D-Drucker | Fertig |
 | Kostenkalkulation | Berechnung von Druckkosten (Material, Energie, Abschreibung) | Fertig |
 | Druckaufträge | Öffentliches Portal für Druckauftrags-Einreichung | Fertig |
+| Dateien am Druckauftrag | Auftraggeber hängen im Portal Dateien an (STL, 3MF, STEP; bis zu 10 Dateien mit je höchstens 50 MB, zusammen höchstens `SPOOLMAN_PRINT_REQUEST_STORAGE_MB`), intern lassen sie sich am Auftrag herunterladen und löschen | Fertig |
 | WebSocket-Updates | Echtzeit-Benachrichtigungen bei Datenänderungen | Fertig |
 | Externe Filament-DB | Synchronisation mit SpoolmanDB-Katalog | Fertig |
 | Export | Export von Spulen, Filamenten, Herstellern als CSV/JSON | Fertig |
@@ -396,23 +398,33 @@ Basis-Pfad: `/api/v1`
 
 | Methode | Pfad | Beschreibung | Auth erforderlich |
 |---------|------|--------------|-------------------|
-| GET | `/api/v1/print-request` | Druckaufträge auflisten | Nein |
+| GET | `/api/v1/print-request` | Druckaufträge auflisten; `limit`/`offset` zum Blättern, `status` (kommagetrennt), `sort` nach `created_at` oder `status`, z. B. `created_at:asc` | Nein |
 | GET | `/api/v1/print-request/{request_id}` | Einzelnen Auftrag abrufen | Nein |
 | PATCH | `/api/v1/print-request/{request_id}` | Auftrag intern bearbeiten | Nein |
 | POST | `/api/v1/print-request/{request_id}/accept` | Auftrag annehmen | Nein |
 | POST | `/api/v1/print-request/{request_id}/reject` | Auftrag ablehnen | Nein |
 | GET | `/api/v1/print-request/{request_id}/label` | NIIMBOT-Label als PNG generieren | Nein |
+| GET | `/api/v1/print-request/{request_id}/files/{file_id}` | Angehängte Datei herunterladen | Nein |
+| DELETE | `/api/v1/print-request/{request_id}/files/{file_id}` | Angehängte Datei löschen, in jedem Status | Nein |
 
 ### Print Request Public (Öffentliches Portal)
 
 | Methode | Pfad | Beschreibung | Auth erforderlich |
 |---------|------|--------------|-------------------|
+| POST | `/api/v1/print-request/public/login` | Login mit Passwort/Nutzer | Ja (Passwort) |
+| POST | `/api/v1/print-request/public/logout` | Logout | Nein |
+| GET | `/api/v1/print-request/public/form-data` | Formulardaten abrufen | Ja (Session) |
+| POST | `/api/v1/print-request/public/` | Druckauftrag einreichen | Ja (Session) |
+| GET | `/api/v1/print-request/public/{public_id}` | Eigenen Auftrag abrufen | Ja (Session) |
+| PATCH | `/api/v1/print-request/public/{public_id}` | Eigenen Auftrag bearbeiten | Ja (Session) |
 | POST | `/api/v1/print-request-public/login` | Login mit Passwort/Nutzer | Ja (Passwort) |
 | POST | `/api/v1/print-request-public/logout` | Logout | Nein |
 | GET | `/api/v1/print-request-public/form-data` | Formulardaten abrufen | Ja (Session) |
 | POST | `/api/v1/print-request-public/` | Druckauftrag einreichen | Ja (Session) |
 | GET | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag abrufen | Ja (Session) |
 | PATCH | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag bearbeiten | Ja (Session) |
+| POST | `/api/v1/print-request/public/{public_id}/files?name=…` | Datei anhängen, Inhalt als Rohdaten im Body | Ja (Session) |
+| DELETE | `/api/v1/print-request/public/{public_id}/files/{file_id}` | Datei entfernen | Ja (Session) |
 #### Label-Endpunkt Details
 
 **GET** `/api/v1/print-request/{request_id}/label`
@@ -453,7 +465,7 @@ Generiert ein druckfertiges PNG-Label für NIIMBOT B1 Pro Etikettendrucker. Inte
         50 %                    50 %
 ```
 
-- Linke Hälfte: Request-ID, Titel (1–4 Zeilen, Wortumbruch bei Leerzeichen/Bindestrich), Bestelldatum, Fertigstellung, Preis (unten)
+- Linke Hälfte: Request-ID, Titel (1–5 Zeilen, Wortumbruch bei Leerzeichen/Bindestrich, längere Titel enden mit „…“), Bestelldatum, Fertigstellung, Preis (unten)
 - Rechte Hälfte: QR-Code zur öffentlichen Request-URL (vertikal zentriert)
 - Trennlinie unter der ID geht bis zur halben Labelbreite
 - Preis zeigt „Kostenlos" wenn 0 oder nicht vorhanden
@@ -553,7 +565,7 @@ Der Docker-Container verwendet Port 8000 intern und kann über `SPOOLMAN_PORT` u
 | `SPOOLMAN_DIR_LOGS` | Log-Verzeichnis | `/path/to/logs` | Nein |
 | `SPOOLMAN_BASE_PATH` | Sub-Pfad für Hosting | `/spoolman` | Nein |
 | `SPOOLMAN_METRICS_ENABLED` | Prometheus-Metriken aktivieren | `FALSE` | Nein (Standard: FALSE) |
-| `SPOOLMAN_CORS_ORIGIN` | Erlaubte CORS-Origins | `*` | Nein |
+| `SPOOLMAN_CORS_ORIGIN` | Andere Webseiten, die im Browser auf die API zugreifen dürfen, mit Komma getrennt und mit `http://` oder `https://` | `http://192.168.1.10:8080` | Nein (Standard: keine) |
 | `EXTERNAL_DB_URL` | URL der externen Filament-DB | `https://donkie.github.io/SpoolmanDB/` | Nein |
 | `EXTERNAL_DB_SYNC_INTERVAL` | Sync-Intervall (Sekunden) | `3600` | Nein (Standard: 3600) |
 | `PUID` | User-ID im Container | `1000` | Nein (Standard: 1000) |
@@ -562,6 +574,7 @@ Der Docker-Container verwendet Port 8000 intern und kann über `SPOOLMAN_PORT` u
 | `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS` | Nutzer-Passwörter (JSON) | `{"Alice":"secret1"}` | Nein |
 | `SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET` | Cookie-Signatur-Secret | `YOUR_SECRET_HERE` | Ja (für Print Requests) |
 | `SPOOLMAN_PRINT_REQUEST_TIMEZONE` | Zeitzone für Aufträge | `Europe/Berlin` | Nein (Standard: UTC) |
+| `SPOOLMAN_PRINT_REQUEST_STORAGE_MB` | Speicher für alle angehängten Dateien zusammen, in MB | `5000` | Nein |
 | `TZ` | Container-Zeitzone | `Europe/Berlin` | Nein |
 
 ## Konfigurationsdateien
@@ -693,6 +706,7 @@ Der Dockerfile nutzt einen Multi-Stage-Build:
 | Testtyp | Befehl | Beschreibung |
 |---------|--------|--------------|
 | Integrationstests | `pdm run itest` | Docker-basierte Tests gegen SQLite, PostgreSQL, MariaDB, CockroachDB |
+| Druckformular | `pdm run test` | Schnelle Tests der öffentlichen Schnittstelle in `tests/`, ohne Docker und mit einer Datenbank im Arbeitsspeicher |
 
 ### Testframework
 
@@ -769,8 +783,9 @@ Hinweise zu `/data/`:
 ## Sicherheit
 
 - Das Public Print Request Portal ist durch Passwort-Authentifizierung geschützt (`SPOOLMAN_PRINT_REQUEST_PASSWORD` oder nutzerspezifische Passwörter via `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS`).
+- Nach zehn falschen Passwörtern innerhalb von 15 Minuten antwortet der Login mit HTTP 429, bis der älteste Fehlversuch 15 Minuten zurückliegt. Gezählt wird je Besucher im Arbeitsspeicher; ein Neustart setzt die Zählung zurück. Die Adresse des Besuchers stammt aus `X-Forwarded-For`. Der äußerste Reverse-Proxy muss sie dort anhängen, sonst teilen sich alle Besucher eine Zählung oder sie lässt sich mit einem erfundenen Header umgehen.
 - Sessions werden per signiertem Cookie verwaltet (`SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET`).
-- CORS ist konfigurierbar; im Debug-Modus werden nur localhost-Origins erlaubt.
+- Andere Webseiten dürfen im Browser standardmäßig nicht auf die API zugreifen; Ausnahmen über `SPOOLMAN_CORS_ORIGIN`. Im Debug-Modus sind nur die Adressen des lokalen Entwicklungsservers erlaubt. Schreibende Anfragen und Live-Verbindungen (WebSocket) fremder Webseiten lehnt der Server mit HTTP 403 ab, weil CORS einfache POST-Anfragen und WebSockets nicht aufhält. Programme ohne `Origin`-Header, etwa Moonraker, sind nicht betroffen; das öffentliche Portal ist ausgenommen, es hat eine eigene Anmeldung.
 - Die interne API hat keine Authentifizierung – der Zugriff sollte über Netzwerk/Reverse-Proxy eingeschränkt werden.
 - Passwörter können über Datei-Pfad bereitgestellt werden (`SPOOLMAN_DB_PASSWORD_FILE`).
 - Der Container läuft standardmäßig nicht als Root (su-exec mit konfigurierbarer UID/GID).
@@ -837,6 +852,22 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Begrenzung falscher Passwörter am Portal dokumentiert; Pfade der öffentlichen Print-Request-API berichtigt |
+| 2026-12-21 | Druckaufträge: Statusfeld setzt dieselben Daten wie die Knöpfe; zurückgenommene Ablehnungen sind für den Auftraggeber nicht mehr sichtbar |
+| 2026-12-21 | Öffentliches Portal: fehlende oder zu lange Angaben werden angezeigt und angesprungen, Formular ist nach dem Absenden leer, Oberfläche durchgängig deutsch, Rechnung druckt ohne Knöpfe |
+| 2026-12-21 | Liste der Druckaufträge: Blättern, Statusfilter und Sortierung gelten für alle Aufträge; Etikett setzt nach Bindestrichen kein Leerzeichen mehr und kennzeichnet gekürzte Titel |
+| 2026-12-21 | Standard von `SPOOLMAN_CORS_ORIGIN` geändert: ohne Angabe ist keine fremde Webseite erlaubt, vorher jede; schreibende Anfragen und WebSockets fremder Webseiten werden abgelehnt |
+| 2026-12-21 | Dateien am Druckauftrag dokumentiert |
+| 2026-12-21 | Druckformular: ungültige Filamentwahl wird mit Begründung abgelehnt statt mit einem Serverfehler; Schnelltests in `tests/` ergänzt (`pdm run test`) |
+| 2026-12-21 | Löschen eines Filaments: Druckaufträge und Kostenkalkulationen verlieren den Verweis darauf, statt die Auftragsliste unlesbar zu machen |
+| 2026-12-21 | Listen filtern: Namen mit Komma (z. B. „Regal, oben“) werden gefunden |
+| 2026-12-21 | Kostenrechner berichtigt: Speichern antwortet nicht mehr mit einem Serverfehler, geleerte Felder bleiben leer, Materialpreis wird je Gramm gemittelt; Drucker lassen sich löschen |
+| 2026-12-21 | Lagerort umbenennen: Namen mit `#`, `?` oder `/` treffen den richtigen Lagerort, der nächste in der Liste geht nicht mehr verloren |
+| 2026-12-21 | Oberfläche: Lässt sich eine Seite nach einem Update nicht laden, bleibt das Menü stehen und eine Meldung bietet „Neu laden“ an |
+| 2026-12-21 | Auslieferung der Oberfläche verträgt neuere Versionen von Starlette (ohne das entfallene Argument `method`) |
+| 2026-12-21 | „Speichern und hinzufügen“ öffnet bei Spulen, Filamenten, Herstellern und Druckern ein leeres Formular |
+| 2026-12-21 | Spule wiegen: ohne bekanntes Leergewicht gesperrt statt HTTP 500; „Spule anpassen“ bleibt nach einem Fehler offen und zeigt ihn |
+| 2026-12-21 | Anlegen und Kopieren: Eingaben in eigenen Zusatzfeldern werden nicht mehr durch deren Vorgabewert ersetzt |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

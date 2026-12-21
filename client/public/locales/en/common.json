@@ -293,6 +293,11 @@
       "vendor_updated": "This manufacturer has been updated by someone/something else since you opened this page. Saving will overwrite those changes!"
     }
   },
+  "page_error": {
+    "title": "This page could not be loaded",
+    "description": "Spoolman has probably been updated, or the connection was interrupted.",
+    "reload": "Reload"
+  },
   "print_request": {
     "print_request": "Print requests"
   },
@@ -355,8 +360,8 @@
       "energy_cost_per_kwh": "Override the default electricity price for this calculation.",
       "labor_cost_per_hour": "Override the default labor rate for this calculation.",
       "consumables_cost": "Consumables or other fixed costs for this print.",
-      "failure_rate": "Failure uplift as a decimal (0.1 equals 10%).",
-      "markup_rate": "Markup as a decimal (0.2 equals 20%).",
+      "failure_rate": "Failure uplift in percent (enter 10 for 10%).",
+      "markup_rate": "Markup in percent (enter 20 for 20%).",
       "final_price": "Optionally override the computed total."
     },
     "breakdown": {

@@ -10,6 +10,11 @@ export function formatDate(value?: string | null): string {
     return dayjs(value).format("DD.MM.YYYY");
 }
 
+export function formatFileSize(bytes: number): string {
+    if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
+    return `${(bytes / 1024 / 1024).toLocaleString("de-DE", {maximumFractionDigits: 1})} MB`;
+}
+
 export function buildStatusUrl(publicId: string): string {
     return `${window.location.origin}/request/status/${publicId}`;
 }
