@@ -14,7 +14,9 @@ export const PrinterCreate: React.FC<IResourceComponentsProps & CreateOrClonePro
     const currency = useCurrency();
     const currencySymbol = getCurrencySymbol(undefined, currency);
 
-    const {form, formProps, formLoading, onFinish, redirect} = useForm<IPrinter, HttpError, IPrinter>();
+    const {form, formProps, formLoading, onFinish, redirect} = useForm<IPrinter, HttpError, IPrinter>({
+        redirect: false,
+    });
 
     const handleSubmit = async (redirectTo: "list" | "create") => {
         const values = await form.validateFields();
