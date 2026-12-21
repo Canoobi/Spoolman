@@ -1,8 +1,9 @@
 import {DateField, TextField} from "@refinedev/antd";
-import {Checkbox, Form, Input, InputNumber, Select, Typography} from "antd";
+import {Checkbox, Form, FormInstance, Input, InputNumber, Select, Typography} from "antd";
 import {FormItemProps, Rule} from "antd/es/form";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
+import {useEffect, useRef} from "react";
 import {enrichText} from "../utils/parsing";
 import {Field, FieldType} from "../utils/queryFields";
 import {DateTimePicker} from "./dateTimePicker";
@@ -12,6 +13,26 @@ import {NumberFieldUnit, NumberFieldUnitRange} from "./numberField";
 dayjs.extend(utc);
 
 const {Title} = Typography;
+
+/**
+ * Fill the extra fields of a create form with their default values, once the form and the fields are loaded.
+ * Fields that already have a value, for example from the item being cloned, keep it.
+ */
+export function useExtraFieldDefaults(form: FormInstance, fields: Field[] | undefined, formLoading: boolean) {
+    const done = useRef(false);
+
+    useEffect(() => {
+        if (done.current || formLoading || !fields) return;
+        done.current = true;
+
+        fields.forEach((field) => {
+            const name = ["extra", field.key];
+            if (field.default_value && form.getFieldValue(name) === undefined) {
+                form.setFieldValue(name, JSON.parse(field.default_value as string));
+            }
+        });
+    }, [form, fields, formLoading]);
+}
 
 /**
  * Title and value to display an extra field. Used for the show pages.

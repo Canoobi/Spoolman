@@ -6,7 +6,7 @@ import TextArea from "antd/es/input/TextArea";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import {useEffect, useMemo, useState} from "react";
-import {ExtraFieldFormItem, ParsedExtras, StringifiedExtras} from "../../components/extraFields";
+import {ExtraFieldFormItem, ParsedExtras, StringifiedExtras, useExtraFieldDefaults} from "../../components/extraFields";
 import {useSpoolmanLocations} from "../../components/otherModels";
 import {searchMatches} from "../../utils/filtering";
 import "../../utils/overrides.css";
@@ -128,16 +128,7 @@ export const SpoolCreate: React.FC<IResourceComponentsProps & CreateOrCloneProps
         redirect(redirectTo);
     };
 
-    // Use useEffect to update the form's initialValues when the extra fields are loaded
-    // This is necessary because the form is rendered before the extra fields are loaded
-    useEffect(() => {
-        extraFields.data?.forEach((field) => {
-            if (formProps.initialValues && field.default_value) {
-                const parsedValue = JSON.parse(field.default_value as string);
-                form.setFieldsValue({extra: {[field.key]: parsedValue}});
-            }
-        });
-    }, [form, extraFields.data, formProps.initialValues]);
+    useExtraFieldDefaults(form, extraFields.data, formLoading);
 
     //
     // Weight calculations
