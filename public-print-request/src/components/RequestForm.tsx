@@ -5,6 +5,8 @@ import type {PublicFormDataResponse, PublicPrintRequestPayload, PublicPrintReque
 
 const {TextArea} = Input;
 
+const maxLength = (max: number) => ({max, message: `Höchstens ${max} Zeichen.`});
+
 type Props = {
     formData: PublicFormDataResponse;
     initialValues?: PublicPrintRequestResponse | null;
@@ -102,11 +104,10 @@ export function RequestForm({
             form={form}
             layout="vertical"
             onFinish={handleFinish}
+            scrollToFirstError={{behavior: "smooth", block: "center"}}
             initialValues={mappedInitialValues ?? {requester_name: formData.session.requester_name ?? "", other_filament_requested: false, filament_ids: []}}
         >
             <Space direction="vertical" size={16} style={{width: "100%"}}>
-                {error && <Alert type="error" message={error} showIcon/>}
-
                 <Card bordered={false}>
                     <Typography.Title level={4} className="section-title">
                         Auftraggeber
@@ -117,7 +118,7 @@ export function RequestForm({
                             <Form.Item
                                 name="requester_name"
                                 label="Name des Auftraggebers"
-                                rules={[{required: true, message: "Bitte Namen eingeben."}]}
+                                rules={[{required: true, whitespace: true, message: "Bitte Namen eingeben."}, maxLength(128)]}
                             >
                                 <Input placeholder="Max Mustermann" disabled={formData.session.requester_name_locked}/>
                             </Form.Item>
@@ -128,6 +129,7 @@ export function RequestForm({
                                 name="requester_contact"
                                 label="Kontaktinformation"
                                 tooltip="Optional, aber sinnvoll."
+                                rules={[maxLength(256)]}
                             >
                                 <Input placeholder="E-Mail, Telefon, Discord, ... "/>
                             </Form.Item>
@@ -148,7 +150,7 @@ export function RequestForm({
                         </Col>
 
                         <Col xs={24} md={12}>
-                            <Form.Item name="delivery_details" label="Lieferbeschreibung">
+                            <Form.Item name="delivery_details" label="Lieferbeschreibung" rules={[maxLength(1024)]}>
                                 <Input placeholder="z. B. Versandadresse oder Abholhinweis"/>
                             </Form.Item>
                         </Col>
@@ -163,7 +165,7 @@ export function RequestForm({
                     <Form.Item
                         name="title"
                         label="Titel des Auftrags"
-                        rules={[{required: true, message: "Bitte Titel eingeben."}]}
+                        rules={[{required: true, whitespace: true, message: "Bitte Titel eingeben."}, maxLength(256)]}
                     >
                         <Input placeholder="z. B. Halterung für Sensorboard"/>
                     </Form.Item>
@@ -171,7 +173,7 @@ export function RequestForm({
                     <Form.Item
                         name="description"
                         label="Beschreibung des Auftrags"
-                        rules={[{required: true, message: "Bitte Beschreibung eingeben."}]}
+                        rules={[{required: true, whitespace: true, message: "Bitte Beschreibung eingeben."}]}
                         extra="Beschreibe Zweck, mechanische Anforderungen, Passungen und besondere Eigenschaften."
                     >
                         <TextArea rows={6}/>
@@ -183,7 +185,7 @@ export function RequestForm({
                         Links
                     </Typography.Title>
 
-                    <Form.Item name="makerworld_url" label="MakerWorld Link">
+                    <Form.Item name="makerworld_url" label="MakerWorld Link" rules={[maxLength(2048)]}>
                         <Input placeholder="https://makerworld.com/..."/>
                     </Form.Item>
 
@@ -274,8 +276,10 @@ export function RequestForm({
                                     rules={[
                                         {
                                             required: true,
+                                            whitespace: true,
                                             message: "Bitte gewünschtes Filament beschreiben.",
                                         },
+                                        maxLength(1024),
                                     ]}
                                 >
                                     <TextArea
@@ -301,7 +305,7 @@ export function RequestForm({
                         Farbzuweisung
                     </Typography.Title>
 
-                    <Form.Item name="color_assignment" label="Farbzuweisung">
+                    <Form.Item name="color_assignment" label="Farbzuweisung" rules={[maxLength(2048)]}>
                         <TextArea
                             rows={3}
                             placeholder={`Gehäuse: Schwarz\nKnöpfe: Rot\nBeschriftung: Weiß`}
@@ -344,6 +348,8 @@ export function RequestForm({
                         <TextArea rows={4}/>
                     </Form.Item>
                 </Card>
+
+                {error && <Alert type="error" message={error} showIcon/>}
 
                 <div style={{display: "flex", justifyContent: "flex-end"}}>
                     <Button type="primary" htmlType="submit" loading={loading} size="large">

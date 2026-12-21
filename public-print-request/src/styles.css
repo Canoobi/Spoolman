@@ -97,3 +97,19 @@ a {
         font-size: 24px;
     }
 }
+
+@media print {
+    :root,
+    body {
+        background: none;
+    }
+
+    .app-shell {
+        padding: 0;
+    }
+
+    .app-header__subtitle,
+    .ant-btn {
+        display: none !important;
+    }
+}
