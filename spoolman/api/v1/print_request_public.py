@@ -146,6 +146,9 @@ def _to_cost_calculation_response(
 
 
 def _to_public_response(obj, *, include_paid: bool = False) -> api_models.PublicPrintRequestResponse:
+    # A withdrawn rejection or completion stays visible for the admin, but no longer concerns the requester.
+    rejected = obj.status == "Abgelehnt"
+    completed = obj.status == "Abgeschlossen"
     return api_models.PublicPrintRequestResponse(
         public_id=obj.public_id,
         created_at=obj.created_at,
@@ -166,9 +169,9 @@ def _to_public_response(obj, *, include_paid: bool = False) -> api_models.Public
         comment=obj.comment,
         status=obj.status,
         accepted_at=obj.accepted_at,
-        rejected_at=obj.rejected_at,
-        completed_at=obj.completed_at,
-        rejection_reason=obj.rejection_reason,
+        rejected_at=obj.rejected_at if rejected else None,
+        completed_at=obj.completed_at if completed else None,
+        rejection_reason=obj.rejection_reason if rejected else None,
         filaments=[_to_filament_info(item.filament) for item in obj.filaments],
         cost_calculation=_to_cost_calculation_response(obj.cost_calculation, include_paid=include_paid),
     )

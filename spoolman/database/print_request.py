@@ -16,6 +16,21 @@ def now_for_print_requests() -> datetime:
     return datetime.now(env.get_print_request_timezone()).replace(tzinfo=None)
 
 
+def _set_status(obj: models.PrintRequest, status: str) -> None:
+    """Set the status and the date that belongs to it. Setting the same status again changes nothing."""
+    if obj.status == status:
+        return
+
+    now = now_for_print_requests()
+    obj.status = status
+    if status == "Abgelehnt":
+        obj.rejected_at = now
+    elif status == "Abgeschlossen":
+        obj.completed_at = now
+    if status in ("Offen", "In Bearbeitung", "Hergestellt", "Abgeschlossen") and obj.accepted_at is None:
+        obj.accepted_at = now
+
+
 def _print_request_load_options():
     return [
         selectinload(models.PrintRequest.filaments)
@@ -321,9 +336,7 @@ async def update_print_request_internal(
         await _set_filaments(db, obj, data.filament_ids)
 
     if data.status is not None:
-        obj.status = data.status
-        if data.status == "Abgeschlossen" and obj.completed_at is None:
-            obj.completed_at = now_for_print_requests()
+        _set_status(obj, data.status)
 
     await db.commit()
     await db.refresh(obj)
@@ -334,9 +347,7 @@ async def accept_print_request(db: AsyncSession, request_id: int) -> models.Prin
     obj = await get_print_request(db, request_id)
 
     obj.updated_at = now_for_print_requests()
-    obj.status = "Offen"
-    if obj.accepted_at is None:
-        obj.accepted_at = now_for_print_requests()
+    _set_status(obj, "Offen")
 
     await db.commit()
     await db.refresh(obj)
@@ -351,9 +362,7 @@ async def reject_print_request(
     obj = await get_print_request(db, request_id)
 
     obj.updated_at = now_for_print_requests()
-    obj.status = "Abgelehnt"
-    if obj.rejected_at is None:
-        obj.rejected_at = now_for_print_requests()
+    _set_status(obj, "Abgelehnt")
     if rejection_reason is not None:
         obj.rejection_reason = rejection_reason
 
