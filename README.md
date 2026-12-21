@@ -693,6 +693,7 @@ Der Dockerfile nutzt einen Multi-Stage-Build:
 | Testtyp | Befehl | Beschreibung |
 |---------|--------|--------------|
 | Integrationstests | `pdm run itest` | Docker-basierte Tests gegen SQLite, PostgreSQL, MariaDB, CockroachDB |
+| Druckformular | `pdm run test` | Schnelle Tests der öffentlichen Schnittstelle in `tests/`, ohne Docker und mit einer Datenbank im Arbeitsspeicher |
 
 ### Testframework
 
@@ -837,6 +838,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Druckformular: ungültige Filamentwahl wird mit Begründung abgelehnt statt mit einem Serverfehler; Schnelltests in `tests/` ergänzt (`pdm run test`) |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

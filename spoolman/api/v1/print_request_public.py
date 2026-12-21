@@ -55,7 +55,8 @@ def _verify_cookie_token(token: str) -> bool:
         return False
 
     expected = _sign(_get_cookie_secret(), payload)
-    return hmac.compare_digest(signature, expected)
+    # compare_digest only takes str that is pure ASCII, and the cookie is whatever the client sent.
+    return hmac.compare_digest(signature.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _get_public_session(request: Request) -> dict:
@@ -316,7 +317,11 @@ async def create_print_request(
     if requester_name:
         body = body.model_copy(update={"requester_name": requester_name})
 
-    obj = await print_request_db.create_print_request(db, body)
+    try:
+        obj = await print_request_db.create_print_request(db, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
     return JSONResponse(
         status_code=status.HTTP_201_CREATED,
         content=jsonable_encoder(_to_public_response(obj, include_paid=bool(requester_name))),

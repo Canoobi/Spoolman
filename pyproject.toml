@@ -51,6 +51,9 @@ call = "spoolman.bump:bump"
 [tool.pdm.scripts.app]
 cmd = "uvicorn spoolman.main:app"
 
+[tool.pdm.scripts.test]
+cmd = "pytest tests"
+
 [tool.pdm.scripts.itest]
 cmd = "python tests_integration/run.py"
 

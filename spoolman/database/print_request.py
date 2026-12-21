@@ -34,10 +34,10 @@ def _validate_filament_selection(
         other_filament_description: Optional[str],
 ) -> None:
     if not filament_ids and not other_filament_requested:
-        raise ValueError("At least one filament must be selected or other_filament_requested must be true.")
+        raise ValueError("Bitte mindestens ein Filament wählen oder 'Anderes Filament' aktivieren.")
 
     if other_filament_requested and not other_filament_description:
-        raise ValueError("other_filament_description is required when other_filament_requested is true.")
+        raise ValueError("Bitte gewünschtes Filament beschreiben.")
 
 
 async def _get_filaments_by_ids(db: AsyncSession, filament_ids: list[int]) -> list[models.Filament]:
@@ -50,7 +50,7 @@ async def _get_filaments_by_ids(db: AsyncSession, filament_ids: list[int]) -> li
     filaments = list(result.unique().scalars().all())
 
     if len(filaments) != len(set(filament_ids)):
-        raise ValueError("One or more filament IDs are invalid.")
+        raise ValueError("Mindestens ein gewähltes Filament gibt es nicht mehr. Bitte die Seite neu laden und neu wählen.")
 
     return filaments
 
@@ -215,7 +215,7 @@ async def update_print_request_public(
     obj = await get_print_request_by_public_id(db, public_id)
 
     if obj.status not in api_models.PRINT_REQUEST_PUBLIC_EDITABLE_STATUS_VALUES:
-        raise ValueError("This print request can no longer be edited by the requester.")
+        raise ValueError("Dieser Auftrag kann nicht mehr bearbeitet werden.")
 
     _validate_filament_selection(
         filament_ids=data.filament_ids,
