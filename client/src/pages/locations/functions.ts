@@ -19,7 +19,7 @@ export function useRenameSpoolLocation() {
 
     return useMutation<string, unknown, LocationRename, undefined>({
         mutationFn: async (value) => {
-            const response = await fetch(getAPIURL() + "/location/" + value.old, {
+            const response = await fetch(getAPIURL() + "/location/" + encodeURIComponent(value.old), {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json",
