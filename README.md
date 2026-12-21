@@ -867,6 +867,7 @@ Hinweise zu `/data/`:
 | 2026-12-21 | Auslieferung der Oberfläche verträgt neuere Versionen von Starlette (ohne das entfallene Argument `method`) |
 | 2026-12-21 | „Speichern und hinzufügen“ öffnet bei Spulen, Filamenten, Herstellern und Druckern ein leeres Formular |
 | 2026-12-21 | Spule wiegen: ohne bekanntes Leergewicht gesperrt statt HTTP 500; „Spule anpassen“ bleibt nach einem Fehler offen und zeigt ihn |
+| 2026-12-21 | Anlegen und Kopieren: Eingaben in eigenen Zusatzfeldern werden nicht mehr durch deren Vorgabewert ersetzt |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |
