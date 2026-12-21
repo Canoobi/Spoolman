@@ -24,7 +24,9 @@ export const VendorCreate: React.FC<IResourceComponentsProps & CreateOrCloneProp
         HttpError,
         IVendorParsedExtras,
         IVendorParsedExtras
-    >();
+    >({
+        redirect: false,
+    });
 
     if (!formProps.initialValues) {
         formProps.initialValues = {};

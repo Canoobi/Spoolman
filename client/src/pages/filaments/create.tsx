@@ -39,7 +39,9 @@ export const FilamentCreate: React.FC<IResourceComponentsProps & CreateOrClonePr
         HttpError,
         IFilamentRequest,
         IFilamentParsedExtras
-    >();
+    >({
+        redirect: false,
+    });
 
     if (!formProps.initialValues) {
         formProps.initialValues = {};
