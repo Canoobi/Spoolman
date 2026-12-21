@@ -13,7 +13,7 @@ import type {
     PublicPrintRequestPayload,
     PublicPrintRequestResponse,
 } from "../types/api";
-import {buildStatusUrl, formatDateTime} from "../utils/format";
+import {buildLoginUrl, buildStatusUrl, formatDateTime} from "../utils/format";
 
 function formatCurrency(value?: number | null, currency?: string | null): string {
     if (value == null) return "Noch nicht verfügbar";
@@ -152,7 +152,20 @@ export function RequestPage() {
                 {loading && <Alert type="info" showIcon message="Formulardaten werden geladen ..."/>}
 
                 {!loading && error && !formData && (
-                    <Alert type="error" showIcon message={error}/>
+                    <Alert
+                        type="error"
+                        showIcon
+                        message={error}
+                        action={
+                            error.includes("Nicht angemeldet") ? (
+                                <Link to={buildLoginUrl()}>
+                                    <Button type="primary" size="small">
+                                        Zur Anmeldung
+                                    </Button>
+                                </Link>
+                            ) : undefined
+                        }
+                    />
                 )}
 
                 {!loading && formData?.session.requester_name_locked && (
@@ -226,6 +239,7 @@ export function RequestPage() {
 
                 {!loading && formData && (
                     <RequestForm
+                        key={createdRequest?.public_id}
                         formData={formData}
                         submitText="Auftrag absenden"
                         loading={submitLoading}
