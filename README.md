@@ -396,7 +396,7 @@ Basis-Pfad: `/api/v1`
 
 | Methode | Pfad | Beschreibung | Auth erforderlich |
 |---------|------|--------------|-------------------|
-| GET | `/api/v1/print-request` | Druckaufträge auflisten | Nein |
+| GET | `/api/v1/print-request` | Druckaufträge auflisten; `limit`/`offset` zum Blättern, `status` (kommagetrennt), `sort` nach `created_at` oder `status`, z. B. `created_at:asc` | Nein |
 | GET | `/api/v1/print-request/{request_id}` | Einzelnen Auftrag abrufen | Nein |
 | PATCH | `/api/v1/print-request/{request_id}` | Auftrag intern bearbeiten | Nein |
 | POST | `/api/v1/print-request/{request_id}/accept` | Auftrag annehmen | Nein |
@@ -453,7 +453,7 @@ Generiert ein druckfertiges PNG-Label für NIIMBOT B1 Pro Etikettendrucker. Inte
         50 %                    50 %
 ```
 
-- Linke Hälfte: Request-ID, Titel (1–4 Zeilen, Wortumbruch bei Leerzeichen/Bindestrich), Bestelldatum, Fertigstellung, Preis (unten)
+- Linke Hälfte: Request-ID, Titel (1–5 Zeilen, Wortumbruch bei Leerzeichen/Bindestrich, längere Titel enden mit „…“), Bestelldatum, Fertigstellung, Preis (unten)
 - Rechte Hälfte: QR-Code zur öffentlichen Request-URL (vertikal zentriert)
 - Trennlinie unter der ID geht bis zur halben Labelbreite
 - Preis zeigt „Kostenlos" wenn 0 oder nicht vorhanden
@@ -837,6 +837,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Liste der Druckaufträge: Blättern, Statusfilter und Sortierung gelten für alle Aufträge; Etikett setzt nach Bindestrichen kein Leerzeichen mehr und kennzeichnet gekürzte Titel |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

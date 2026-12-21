@@ -2,6 +2,7 @@
 
 import io
 import logging
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -61,21 +62,21 @@ def _wrap_title(title: str, max_width: int, font, draw) -> list[str]:
     """Wrap title text into lines, breaking only at spaces or hyphens.
 
     If a single word exceeds the max width, a hyphen is inserted to force a break.
-    Returns up to 4 lines. If the text still doesn't fit, the last line is truncated with ellipsis.
+    Returns up to 5 lines. If the text still doesn't fit, the last line is truncated with ellipsis.
     """
     max_lines = 5
-    words = []
-    # Split by spaces, preserving hyphens as break points
-    for part in title.split(" "):
-        if not part:
-            continue
-        # Split at hyphens but keep the hyphen attached to the left word
-        hyphen_parts = part.split("-")
-        for i, hp in enumerate(hyphen_parts):
-            if i < len(hyphen_parts) - 1:
-                words.append(hp + "-")
-            else:
-                words.append(hp)
+
+    def _fits(text: str) -> bool:
+        bbox = draw.textbbox((0, 0), text, font=font)
+        return bbox[2] - bbox[0] <= max_width
+
+    # Every word with what separates it from the word before it: a space, or nothing after a hyphen
+    words: list[tuple[str, str]] = []
+    for part in title.split():
+        separator = " "
+        for word in re.findall(r"[^-]*-|[^-]+", part):
+            words.append((separator, word))
+            separator = ""
 
     def _force_break_word(word: str) -> list[str]:
         """Break a word that is too wide by inserting hyphens."""
@@ -84,11 +85,9 @@ def _wrap_title(title: str, max_width: int, font, draw) -> list[str]:
         while remaining:
             # Find the longest prefix that fits with a trailing hyphen
             for end in range(len(remaining), 0, -1):
-                chunk = remaining[:end]
-                suffix = "-" if end < len(remaining) else ""
-                bbox = draw.textbbox((0, 0), chunk + suffix, font=font)
-                if bbox[2] - bbox[0] <= max_width:
-                    fragments.append(chunk + suffix)
+                chunk = remaining[:end] + ("-" if end < len(remaining) else "")
+                if _fits(chunk):
+                    fragments.append(chunk)
                     remaining = remaining[end:]
                     break
             else:
@@ -100,62 +99,23 @@ def _wrap_title(title: str, max_width: int, font, draw) -> list[str]:
     lines: list[str] = []
     current_line = ""
 
-    for word in words:
-        if not word:
+    for separator, word in words:
+        if current_line and _fits(current_line + separator + word):
+            current_line += separator + word
             continue
-        test_line = f"{current_line} {word}".strip() if current_line else word
-        bbox = draw.textbbox((0, 0), test_line, font=font)
-        text_width = bbox[2] - bbox[0]
+        if current_line:
+            lines.append(current_line)
+        *full_lines, current_line = _force_break_word(word)
+        lines.extend(full_lines)
 
-        if text_width <= max_width:
-            current_line = test_line
-        else:
-            if current_line:
-                lines.append(current_line)
-                if len(lines) >= max_lines:
-                    break
-                current_line = ""
-
-            # Check if the word itself fits on a new line
-            bbox = draw.textbbox((0, 0), word, font=font)
-            if bbox[2] - bbox[0] <= max_width:
-                current_line = word
-            else:
-                # Word too long: force break with hyphens
-                fragments = _force_break_word(word)
-                for frag in fragments:
-                    if len(lines) >= max_lines:
-                        break
-                    if not current_line:
-                        current_line = frag
-                    else:
-                        test = f"{current_line} {frag}".strip()
-                        bbox = draw.textbbox((0, 0), test, font=font)
-                        if bbox[2] - bbox[0] <= max_width:
-                            current_line = test
-                        else:
-                            lines.append(current_line)
-                            current_line = frag
-
-        if len(lines) >= max_lines:
-            break
-
-    if current_line and len(lines) < max_lines:
+    if current_line:
         lines.append(current_line)
 
-    # If we still have overflow, truncate the last line
-    if len(lines) >= max_lines:
+    if len(lines) > max_lines:
         last = lines[max_lines - 1]
-        bbox = draw.textbbox((0, 0), last, font=font)
-        if bbox[2] - bbox[0] > max_width:
-            while len(last) > 1:
-                last = last[:-1]
-                test = last + "…"
-                bbox = draw.textbbox((0, 0), test, font=font)
-                if bbox[2] - bbox[0] <= max_width:
-                    lines[max_lines - 1] = test
-                    break
-        lines = lines[:max_lines]
+        while len(last) > 1 and not _fits(last + "…"):
+            last = last[:-1]
+        lines = [*lines[: max_lines - 1], last + "…"]
 
     return lines if lines else [title[:10] + "…"]
 
@@ -268,7 +228,7 @@ def _generate_label_png(
     draw.line([(text_x, y_cursor), (line_end_x, y_cursor)], fill=0, width=2)
     y_cursor += 8
 
-    # Title (variable 1-4 lines, word-wrap at spaces/hyphens)
+    # Title (variable 1-5 lines, word-wrap at spaces/hyphens)
     title_lines = _wrap_title(title, text_max_width, font_small, draw)
     for line in title_lines:
         draw.text((text_x, y_cursor), line, font=font_small, fill=0)
