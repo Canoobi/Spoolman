@@ -770,7 +770,7 @@ Hinweise zu `/data/`:
 
 - Das Public Print Request Portal ist durch Passwort-Authentifizierung geschützt (`SPOOLMAN_PRINT_REQUEST_PASSWORD` oder nutzerspezifische Passwörter via `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS`).
 - Sessions werden per signiertem Cookie verwaltet (`SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET`).
-- Andere Webseiten dürfen im Browser standardmäßig nicht auf die API zugreifen; Ausnahmen über `SPOOLMAN_CORS_ORIGIN`. Im Debug-Modus sind nur die Adressen des lokalen Entwicklungsservers erlaubt.
+- Andere Webseiten dürfen im Browser standardmäßig nicht auf die API zugreifen; Ausnahmen über `SPOOLMAN_CORS_ORIGIN`. Im Debug-Modus sind nur die Adressen des lokalen Entwicklungsservers erlaubt. Schreibende Anfragen und Live-Verbindungen (WebSocket) fremder Webseiten lehnt der Server mit HTTP 403 ab, weil CORS einfache POST-Anfragen und WebSockets nicht aufhält. Programme ohne `Origin`-Header, etwa Moonraker, sind nicht betroffen; das öffentliche Portal ist ausgenommen, es hat eine eigene Anmeldung.
 - Die interne API hat keine Authentifizierung – der Zugriff sollte über Netzwerk/Reverse-Proxy eingeschränkt werden.
 - Passwörter können über Datei-Pfad bereitgestellt werden (`SPOOLMAN_DB_PASSWORD_FILE`).
 - Der Container läuft standardmäßig nicht als Root (su-exec mit konfigurierbarer UID/GID).
@@ -837,7 +837,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
-| 2026-12-21 | Standard von `SPOOLMAN_CORS_ORIGIN` geändert: ohne Angabe ist keine fremde Webseite erlaubt, vorher jede |
+| 2026-12-21 | Standard von `SPOOLMAN_CORS_ORIGIN` geändert: ohne Angabe ist keine fremde Webseite erlaubt, vorher jede; schreibende Anfragen und WebSockets fremder Webseiten werden abgelehnt |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |
