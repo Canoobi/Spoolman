@@ -497,8 +497,8 @@
       "energy_cost_per_kwh": "Standardstrompreis überschreiben.",
       "labor_cost_per_hour": "Standard-Stundensatz überschreiben.",
       "consumables_cost": "Fixe Kosten/Verbrauchsmaterialien für den Druck.",
-      "failure_rate": "Fehlerrate als Dezimalzahl (0,1 entspricht 10 %).",
-      "markup_rate": "Aufschlag als Dezimalzahl (0,2 entspricht 20 %).",
+      "failure_rate": "Zuschlag für Fehldrucke in Prozent (10 für 10 %).",
+      "markup_rate": "Aufschlag in Prozent (20 für 20 %).",
       "final_price": "Optional den berechneten Gesamtpreis überschreiben."
     },
     "breakdown": {

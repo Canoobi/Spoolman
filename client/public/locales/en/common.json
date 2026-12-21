@@ -360,8 +360,8 @@
       "energy_cost_per_kwh": "Override the default electricity price for this calculation.",
       "labor_cost_per_hour": "Override the default labor rate for this calculation.",
       "consumables_cost": "Consumables or other fixed costs for this print.",
-      "failure_rate": "Failure uplift as a decimal (0.1 equals 10%).",
-      "markup_rate": "Markup as a decimal (0.2 equals 20%).",
+      "failure_rate": "Failure uplift in percent (enter 10 for 10%).",
+      "markup_rate": "Markup in percent (enter 20 for 20%).",
       "final_price": "Optionally override the computed total."
     },
     "breakdown": {
