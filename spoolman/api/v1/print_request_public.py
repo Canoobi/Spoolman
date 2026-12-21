@@ -17,8 +17,11 @@ from spoolman.api.v1 import models as api_models
 from spoolman.database import models
 from spoolman.database import print_request as print_request_db
 from spoolman.database.database import get_db_session
+from spoolman.login_limit import LoginLimiter, client_key
 
 COOKIE_NAME = "spoolman_pr_session"
+
+login_limiter = LoginLimiter(attempts=10, window=15 * 60)
 
 router = APIRouter(prefix="/print-request/public", tags=["print-request-public"])
 
@@ -211,6 +214,15 @@ def _ensure_request_access(session_data: dict, obj: models.PrintRequest) -> None
 
 @router.post("/login")
 async def login(request: Request, body: api_models.PublicPrintRequestLoginRequest):
+    visitor = client_key(request.headers.get("X-Forwarded-For"), request.client.host if request.client else None)
+    retry_after = login_limiter.retry_after(visitor)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many wrong passwords.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     password_value = body.password.get_secret_value()
     named_passwords = env.get_print_request_user_passwords()
 
@@ -225,8 +237,10 @@ async def login(request: Request, body: api_models.PublicPrintRequestLoginReques
         if not expected_password:
             raise HTTPException(status_code=500, detail="Public print request password is not configured.")
         if password_value != expected_password:
+            login_limiter.record_failure(visitor)
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized")
 
+    login_limiter.record_success(visitor)
     response = JSONResponse(content={"message": "OK"})
     is_https_request = request.url.scheme == "https"
     response.set_cookie(
