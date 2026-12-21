@@ -108,8 +108,7 @@ export function LocationContainer() {
         }
 
         // Update the value in the settings
-        const newLocs = [...locationsList].filter((loc) => loc != EMPTYLOC);
-        newLocs[locationsList.indexOf(location)] = newTitle;
+        const newLocs = locationsList.filter((loc) => loc != EMPTYLOC).map((loc) => (loc === location ? newTitle : loc));
         setLocationsSetting.mutate(newLocs);
     };
 
