@@ -213,33 +213,22 @@ def is_debug_mode() -> bool:
     raise ValueError(f"Failed to parse SPOOLMAN_DEBUG_MODE variable: Unknown debug mode '{debug_mode}'.")
 
 
-def is_cors_defined() -> bool:
-    """Get whether CORS is enabled from environment variables.
+def get_allowed_cors_origins() -> list[str]:
+    """Get the origins of other websites that may access the API from a browser.
 
-    Returns False if no environment variable was set for CORS.
-    Returns True otherwise
-
-    Returns:
-        bool: Whether CORS is enabled.
-
-    """
-    cors = os.getenv("SPOOLMAN_CORS_ORIGIN", "FALSE").upper()
-    return cors not in {"FALSE", "0"}
-
-
-def get_cors_origin() -> Optional[list[str]]:
-    """Get the CORS origin from environment variables.
-
-    Returns None if no environment variable was set for the origin.
+    None by default. The internal API has no login, so any website opened inside the network could otherwise read and
+    change all data.
 
     Returns:
-        Optional[str]: The origin.
+        list[str]: The allowed origins, or "*" for every website.
 
     """
-    cors = os.getenv("SPOOLMAN_CORS_ORIGIN")
-    if cors is None:
-        return None
-    return cors.split(",")
+    if is_debug_mode():
+        return ["http://localhost:5173", "http://127.0.0.1:5173"]
+    cors = os.getenv("SPOOLMAN_CORS_ORIGIN", "")
+    if cors.upper() in {"FALSE", "0"}:
+        return []
+    return [origin.strip() for origin in cors.split(",") if origin.strip()]
 
 
 def is_automatic_backup_enabled() -> bool:

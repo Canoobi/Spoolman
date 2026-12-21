@@ -553,7 +553,7 @@ Der Docker-Container verwendet Port 8000 intern und kann über `SPOOLMAN_PORT` u
 | `SPOOLMAN_DIR_LOGS` | Log-Verzeichnis | `/path/to/logs` | Nein |
 | `SPOOLMAN_BASE_PATH` | Sub-Pfad für Hosting | `/spoolman` | Nein |
 | `SPOOLMAN_METRICS_ENABLED` | Prometheus-Metriken aktivieren | `FALSE` | Nein (Standard: FALSE) |
-| `SPOOLMAN_CORS_ORIGIN` | Erlaubte CORS-Origins | `*` | Nein |
+| `SPOOLMAN_CORS_ORIGIN` | Andere Webseiten, die im Browser auf die API zugreifen dürfen, mit Komma getrennt und mit `http://` oder `https://` | `http://192.168.1.10:8080` | Nein (Standard: keine) |
 | `EXTERNAL_DB_URL` | URL der externen Filament-DB | `https://donkie.github.io/SpoolmanDB/` | Nein |
 | `EXTERNAL_DB_SYNC_INTERVAL` | Sync-Intervall (Sekunden) | `3600` | Nein (Standard: 3600) |
 | `PUID` | User-ID im Container | `1000` | Nein (Standard: 1000) |
@@ -771,7 +771,7 @@ Hinweise zu `/data/`:
 - Das Public Print Request Portal ist durch Passwort-Authentifizierung geschützt (`SPOOLMAN_PRINT_REQUEST_PASSWORD` oder nutzerspezifische Passwörter via `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS`).
 - Nach zehn falschen Passwörtern innerhalb von 15 Minuten antwortet der Login mit HTTP 429, bis der älteste Fehlversuch 15 Minuten zurückliegt. Gezählt wird je Besucher im Arbeitsspeicher; ein Neustart setzt die Zählung zurück. Die Adresse des Besuchers stammt aus `X-Forwarded-For`. Der äußerste Reverse-Proxy muss sie dort anhängen, sonst teilen sich alle Besucher eine Zählung oder sie lässt sich mit einem erfundenen Header umgehen.
 - Sessions werden per signiertem Cookie verwaltet (`SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET`).
-- CORS ist konfigurierbar; im Debug-Modus werden nur localhost-Origins erlaubt.
+- Andere Webseiten dürfen im Browser standardmäßig nicht auf die API zugreifen; Ausnahmen über `SPOOLMAN_CORS_ORIGIN`. Im Debug-Modus sind nur die Adressen des lokalen Entwicklungsservers erlaubt. Schreibende Anfragen und Live-Verbindungen (WebSocket) fremder Webseiten lehnt der Server mit HTTP 403 ab, weil CORS einfache POST-Anfragen und WebSockets nicht aufhält. Programme ohne `Origin`-Header, etwa Moonraker, sind nicht betroffen; das öffentliche Portal ist ausgenommen, es hat eine eigene Anmeldung.
 - Die interne API hat keine Authentifizierung – der Zugriff sollte über Netzwerk/Reverse-Proxy eingeschränkt werden.
 - Passwörter können über Datei-Pfad bereitgestellt werden (`SPOOLMAN_DB_PASSWORD_FILE`).
 - Der Container läuft standardmäßig nicht als Root (su-exec mit konfigurierbarer UID/GID).
@@ -842,6 +842,7 @@ Hinweise zu `/data/`:
 | 2026-12-21 | Druckaufträge: Statusfeld setzt dieselben Daten wie die Knöpfe; zurückgenommene Ablehnungen sind für den Auftraggeber nicht mehr sichtbar |
 | 2026-12-21 | Öffentliches Portal: fehlende oder zu lange Angaben werden angezeigt und angesprungen, Formular ist nach dem Absenden leer, Oberfläche durchgängig deutsch, Rechnung druckt ohne Knöpfe |
 | 2026-12-21 | Liste der Druckaufträge: Blättern, Statusfilter und Sortierung gelten für alle Aufträge; Etikett setzt nach Bindestrichen kein Leerzeichen mehr und kennzeichnet gekürzte Titel |
+| 2026-12-21 | Standard von `SPOOLMAN_CORS_ORIGIN` geändert: ohne Angabe ist keine fremde Webseite erlaubt, vorher jede; schreibende Anfragen und WebSockets fremder Webseiten werden abgelehnt |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |
