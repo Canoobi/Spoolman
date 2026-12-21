@@ -67,6 +67,11 @@ export function LoginPage() {
         } catch (err) {
             if (axios.isAxiosError(err) && err.response?.status === 401) {
                 setError("Passwort falsch oder Zugriff nicht erlaubt.");
+            } else if (axios.isAxiosError(err) && err.response?.status === 429) {
+                const minutes = Math.max(1, Math.ceil(Number(err.response.headers["retry-after"] ?? 60) / 60));
+                setError(
+                    `Zu viele falsche Passwörter. Bitte in ${minutes} ${minutes === 1 ? "Minute" : "Minuten"} erneut versuchen.`,
+                );
             } else {
                 setError("Anmeldung fehlgeschlagen. Backend nicht erreichbar oder Fehler in der Konfiguration.");
             }

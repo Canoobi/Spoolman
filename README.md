@@ -407,12 +407,12 @@ Basis-Pfad: `/api/v1`
 
 | Methode | Pfad | Beschreibung | Auth erforderlich |
 |---------|------|--------------|-------------------|
-| POST | `/api/v1/print-request-public/login` | Login mit Passwort/Nutzer | Ja (Passwort) |
-| POST | `/api/v1/print-request-public/logout` | Logout | Nein |
-| GET | `/api/v1/print-request-public/form-data` | Formulardaten abrufen | Ja (Session) |
-| POST | `/api/v1/print-request-public/` | Druckauftrag einreichen | Ja (Session) |
-| GET | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag abrufen | Ja (Session) |
-| PATCH | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag bearbeiten | Ja (Session) |
+| POST | `/api/v1/print-request/public/login` | Login mit Passwort/Nutzer | Ja (Passwort) |
+| POST | `/api/v1/print-request/public/logout` | Logout | Nein |
+| GET | `/api/v1/print-request/public/form-data` | Formulardaten abrufen | Ja (Session) |
+| POST | `/api/v1/print-request/public/` | Druckauftrag einreichen | Ja (Session) |
+| GET | `/api/v1/print-request/public/{public_id}` | Eigenen Auftrag abrufen | Ja (Session) |
+| PATCH | `/api/v1/print-request/public/{public_id}` | Eigenen Auftrag bearbeiten | Ja (Session) |
 #### Label-Endpunkt Details
 
 **GET** `/api/v1/print-request/{request_id}/label`
@@ -769,6 +769,7 @@ Hinweise zu `/data/`:
 ## Sicherheit
 
 - Das Public Print Request Portal ist durch Passwort-Authentifizierung geschützt (`SPOOLMAN_PRINT_REQUEST_PASSWORD` oder nutzerspezifische Passwörter via `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS`).
+- Nach zehn falschen Passwörtern innerhalb von 15 Minuten antwortet der Login mit HTTP 429, bis der älteste Fehlversuch 15 Minuten zurückliegt. Gezählt wird je Besucher im Arbeitsspeicher; ein Neustart setzt die Zählung zurück. Die Adresse des Besuchers stammt aus `X-Forwarded-For`. Der äußerste Reverse-Proxy muss sie dort anhängen, sonst teilen sich alle Besucher eine Zählung oder sie lässt sich mit einem erfundenen Header umgehen.
 - Sessions werden per signiertem Cookie verwaltet (`SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET`).
 - CORS ist konfigurierbar; im Debug-Modus werden nur localhost-Origins erlaubt.
 - Die interne API hat keine Authentifizierung – der Zugriff sollte über Netzwerk/Reverse-Proxy eingeschränkt werden.
@@ -837,6 +838,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Begrenzung falscher Passwörter am Portal dokumentiert; Pfade der öffentlichen Print-Request-API berichtigt |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |
