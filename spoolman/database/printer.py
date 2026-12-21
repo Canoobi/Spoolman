@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Optional
 
 import sqlalchemy
-from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -93,32 +92,20 @@ async def update(
         *,
         db: AsyncSession,
         printer_id: int,
-        name: Optional[str] = None,
-        power_watts: Optional[float] = None,
-        depreciation_cost_per_hour: Optional[float] = None,
-        comment: Optional[str] = None,
+        data: dict,
 ) -> models.Printer:
-    """Update a printer."""
+    """Update the fields named in data. A None clears the field, a field that is left out keeps its value."""
     printer = await get_by_id(db, printer_id)
-    printer.name = name if name is not None else printer.name
-    printer.power_watts = power_watts if power_watts is not None else printer.power_watts
-    printer.depreciation_cost_per_hour = (
-        depreciation_cost_per_hour if depreciation_cost_per_hour is not None else printer.depreciation_cost_per_hour
-    )
-    printer.comment = comment if comment is not None else printer.comment
+    for key, value in data.items():
+        setattr(printer, key, value)
     await db.commit()
     await printer_changed(printer, EventType.UPDATED)
     return printer
 
 
 async def delete(db: AsyncSession, printer_id: int) -> None:
-    """Delete a printer."""
-    try:
-        printer = (
-            await db.execute(sqlalchemy.select(models.Printer).filter_by(id=printer_id).options(joinedload("*")))
-        ).scalar_one()
-    except NoResultFound as e:
-        raise ItemNotFoundError(f"No printer with ID {printer_id} found.") from e
+    """Delete a printer. Its cost calculations stay and lose the reference to it."""
+    printer = await get_by_id(db, printer_id)
     await db.delete(printer)
     await db.commit()
     await printer_changed(printer, EventType.DELETED)

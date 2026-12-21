@@ -232,10 +232,7 @@ async def update(
         printer = await printer_db.update(
             db=db,
             printer_id=printer_id,
-            name=body.name,
-            power_watts=body.power_watts,
-            depreciation_cost_per_hour=body.depreciation_cost_per_hour,
-            comment=body.comment,
+            data=body.model_dump(exclude_unset=True),
         )
     except ItemNotFoundError as e:
         return JSONResponse(status_code=404, content=Message(message=e.args[0]).dict())
