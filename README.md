@@ -860,6 +860,7 @@ Hinweise zu `/data/`:
 | 2026-12-21 | Dateien am Druckauftrag dokumentiert |
 | 2026-12-21 | Druckformular: ungültige Filamentwahl wird mit Begründung abgelehnt statt mit einem Serverfehler; Schnelltests in `tests/` ergänzt (`pdm run test`) |
 | 2026-12-21 | Löschen eines Filaments: Druckaufträge und Kostenkalkulationen verlieren den Verweis darauf, statt die Auftragsliste unlesbar zu machen |
+| 2026-12-21 | Listen filtern: Namen mit Komma (z. B. „Regal, oben“) werden gefunden |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

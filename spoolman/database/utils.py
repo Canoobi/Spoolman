@@ -1,5 +1,6 @@
 """Utility functions for the database module."""
 
+import re
 from collections.abc import Sequence
 from enum import Enum
 from typing import Any, Optional, TypeVar, Union
@@ -43,6 +44,14 @@ def parse_nested_field(base_obj: type[models.Base], field: str) -> attributes.In
     return getattr(base_obj, fields[0])
 
 
+FILTER_TERM = re.compile(r'(?:^|,)(".*?"(?=,|$)|[^,]*)', re.DOTALL)
+
+
+def split_filter_terms(value: str) -> list[str]:
+    """Split a filter at its commas, except for commas inside a term surrounded by quotes."""
+    return FILTER_TERM.findall(value)
+
+
 def add_where_clause_str_opt(
         stmt: Select,
         field: attributes.InstrumentedAttribute[Optional[str]],
@@ -51,7 +60,7 @@ def add_where_clause_str_opt(
     """Add a where clause to a select statement for an optional string field."""
     if value is not None:
         conditions = []
-        for value_part in value.split(","):
+        for value_part in split_filter_terms(value):
             # If part is empty, search for empty fields
             if len(value_part) == 0:
                 conditions.append(field.is_(None))
@@ -75,7 +84,7 @@ def add_where_clause_str(
     """Add a where clause to a select statement for a string field."""
     if value is not None:
         conditions = []
-        for value_part in value.split(","):
+        for value_part in split_filter_terms(value):
             # If part is empty, search for empty fields
             if len(value_part) == 0:
                 conditions.append(field == "")
