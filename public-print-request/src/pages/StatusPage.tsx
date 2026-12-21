@@ -12,6 +12,7 @@ import {getFormData, getPrintRequest, updatePrintRequest} from "../api/printRequ
 import type {PublicFormDataResponse, PublicPrintRequestPayload, PublicPrintRequestResponse} from "../types/api";
 import {EDITABLE_STATUSES} from "../utils/constants";
 import {buildLoginUrl, formatDate, formatDateTime} from "../utils/format";
+import {useFileUpload} from "../utils/useFileUpload";
 
 function formatCurrency(value?: number | null, currency?: string | null): string {
     if (value == null) return "Noch nicht verfügbar";
@@ -36,6 +37,8 @@ export function StatusPage() {
     const [error, setError] = useState<string | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+
+    const fileUpload = useFileUpload(setRequest);
 
     const isEditable = useMemo(() => {
         if (!request) return false;
@@ -211,7 +214,12 @@ export function StatusPage() {
                         </PageCard>
 
                         <PageCard title="Dateien">
-                            <RequestFiles request={request} editable={isEditable} onChange={setRequest}/>
+                            <RequestFiles
+                                request={request}
+                                editable={isEditable}
+                                fileUpload={fileUpload}
+                                onChange={setRequest}
+                            />
                         </PageCard>
 
                         <PageCard title="Änderungen durch Auftraggeber">

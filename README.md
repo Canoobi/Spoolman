@@ -11,7 +11,7 @@ Spoolman ist ein Webservice zur Verwaltung von 3D-Druck-Filamentspulen. Die Anwe
 | Status | Aktiv |
 | Stabilität | Stabil |
 | Produktiv nutzbar | Ja |
-| Letzte bekannte Änderung | 2026-12-21 (Dateien am Druckauftrag, Begrenzung falscher Passwörter, viele Fehlerbehebungen); davor 2026-08-11 (Pfad-Weiterleitung `/data` im Public-Print-Request-Nginx) |
+| Letzte bekannte Änderung | 2026-12-22 (Dateien schon im Auftragsformular auswählen); davor 2026-12-21 (Dateien am Druckauftrag, Begrenzung falscher Passwörter, viele Fehlerbehebungen); davor 2026-08-11 (Pfad-Weiterleitung `/data` im Public-Print-Request-Nginx) |
 | Offene Hauptaufgaben | Upstream-Merges, Pflege der Custom-Erweiterungen |
 
 ## Metadaten
@@ -306,7 +306,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 | Druckerverwaltung | CRUD für 3D-Drucker | Fertig |
 | Kostenkalkulation | Berechnung von Druckkosten (Material, Energie, Abschreibung) | Fertig |
 | Druckaufträge | Öffentliches Portal für Druckauftrags-Einreichung | Fertig |
-| Dateien am Druckauftrag | Auftraggeber hängen im Portal Dateien an (STL, 3MF, STEP; bis zu 10 Dateien mit je höchstens 50 MB, zusammen höchstens `SPOOLMAN_PRINT_REQUEST_STORAGE_MB`), intern lassen sie sich am Auftrag herunterladen und löschen | Fertig |
+| Dateien am Druckauftrag | Auftraggeber wählen Dateien schon im Auftragsformular aus oder hängen sie später auf der Statusseite an (STL, 3MF, STEP; bis zu 10 Dateien mit je höchstens 50 MB, zusammen höchstens `SPOOLMAN_PRINT_REQUEST_STORAGE_MB`), intern lassen sie sich am Auftrag herunterladen und löschen | Fertig |
 | WebSocket-Updates | Echtzeit-Benachrichtigungen bei Datenänderungen | Fertig |
 | Externe Filament-DB | Synchronisation mit SpoolmanDB-Katalog | Fertig |
 | Export | Export von Spulen, Filamenten, Herstellern als CSV/JSON | Fertig |
@@ -852,6 +852,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-22 | Öffentliches Portal: Dateien lassen sich vor dem Absenden im Auftragsformular auswählen; hochgeladen werden sie, sobald der Auftrag angelegt ist |
 | 2026-12-21 | Begrenzung falscher Passwörter am Portal dokumentiert; Pfade der öffentlichen Print-Request-API berichtigt |
 | 2026-12-21 | Druckaufträge: Statusfeld setzt dieselben Daten wie die Knöpfe; zurückgenommene Ablehnungen sind für den Auftraggeber nicht mehr sichtbar |
 | 2026-12-21 | Öffentliches Portal: fehlende oder zu lange Angaben werden angezeigt und angesprungen, Formular ist nach dem Absenden leer, Oberfläche durchgängig deutsch, Rechnung druckt ohne Knöpfe |
