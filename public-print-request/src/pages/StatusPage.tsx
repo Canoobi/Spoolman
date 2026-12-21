@@ -6,6 +6,7 @@ import {AppLayout} from "../components/AppLayout";
 import {PageCard} from "../components/PageCard";
 import {RequestForm} from "../components/RequestForm";
 import {ReadonlyFieldGrid} from "../components/ReadonlyFieldGrid";
+import {RequestFiles} from "../components/RequestFiles";
 import {StatusTag} from "../components/StatusTag";
 import {getFormData, getPrintRequest, updatePrintRequest} from "../api/printRequest";
 import type {PublicFormDataResponse, PublicPrintRequestPayload, PublicPrintRequestResponse} from "../types/api";
@@ -207,6 +208,10 @@ export function StatusPage() {
                                     {label: "Kommentar", value: request.comment || "—"},
                                 ]}
                             />
+                        </PageCard>
+
+                        <PageCard title="Dateien">
+                            <RequestFiles request={request} editable={isEditable} onChange={setRequest}/>
                         </PageCard>
 
                         <PageCard title="Änderungen durch Auftraggeber">

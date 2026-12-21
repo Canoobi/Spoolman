@@ -14,6 +14,12 @@ export interface PrintRequestFilamentInfo {
     display_name: string;
 }
 
+export interface PrintRequestFileInfo {
+    id: number;
+    name: string;
+    size: number;
+}
+
 export interface PrintRequestRecord {
     id: number;
     public_id: string;
@@ -52,6 +58,7 @@ export interface PrintRequestRecord {
     internal_notes?: string | null;
 
     filaments: PrintRequestFilamentInfo[];
+    files: PrintRequestFileInfo[];
     cost_calculation?: ICostCalculation | null;
 }
 

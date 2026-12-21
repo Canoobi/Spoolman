@@ -499,6 +499,18 @@ def get_print_request_cookie_secret() -> Optional[str]:
     return os.getenv("SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET")
 
 
+def get_print_request_storage_limit() -> int:
+    """Get how many bytes all files attached to print requests may take up together.
+
+    Returns 5000 MB if no environment variable was set, or if it is not a positive number.
+    """
+    try:
+        megabytes = int(os.getenv("SPOOLMAN_PRINT_REQUEST_STORAGE_MB", ""))
+    except ValueError:
+        megabytes = 0
+    return (megabytes if megabytes > 0 else 5000) * 1024 * 1024
+
+
 def get_print_request_timezone() -> ZoneInfo:
     """Get the timezone used for print-request timestamps.
 

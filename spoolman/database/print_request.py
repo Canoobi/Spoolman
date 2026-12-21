@@ -283,6 +283,39 @@ async def update_print_request_public(
     return await get_print_request(db, obj.id)
 
 
+async def add_file(
+        db: AsyncSession,
+        obj: models.PrintRequest,
+        *,
+        name: str,
+        size: int,
+        stored_name: str,
+) -> models.PrintRequest:
+    now = now_for_print_requests()
+    obj.files.append(models.PrintRequestFile(created_at=now, name=name, size=size, stored_name=stored_name))
+    obj.updated_at = now
+    await db.commit()
+    return await get_print_request(db, obj.id)
+
+
+async def remove_file(
+        db: AsyncSession,
+        obj: models.PrintRequest,
+        file: models.PrintRequestFile,
+) -> models.PrintRequest:
+    obj.files.remove(file)
+    obj.updated_at = now_for_print_requests()
+    await db.commit()
+    return await get_print_request(db, obj.id)
+
+
+def get_file(obj: models.PrintRequest, file_id: int) -> models.PrintRequestFile:
+    for file in obj.files:
+        if file.id == file_id:
+            return file
+    raise ItemNotFoundError(f"File with ID {file_id} was not found.")
+
+
 async def update_print_request_internal(
         db: AsyncSession,
         request_id: int,

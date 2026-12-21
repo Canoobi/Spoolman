@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from "react";
 import {Show, useForm,} from "@refinedev/antd";
 import {HttpError, useCustomMutation, useInvalidate, useShow} from "@refinedev/core";
-import {Alert, Button, Card, Descriptions, Form, Input, message, Modal, Select, Space, Typography,} from "antd";
+import {Alert, Button, Card, Descriptions, Form, Input, message, Modal, Popconfirm, Select, Space, Typography,} from "antd";
 import type {PrintRequestInternalPatch, PrintRequestRecord,} from "../../types/printRequest";
 import {PRINT_REQUEST_STATUSES} from "../../types/printRequest";
 import {formatDate, formatDateTime, renderMultilineText, renderPrintRequestStatus,} from "../../utils/printRequest";
@@ -103,6 +103,20 @@ export const PrintRequestShow: React.FC = () => {
                 },
             }
         );
+    };
+
+    const doDeleteFile = async (fileId: number) => {
+        if (!record) return;
+
+        try {
+            const response = await fetch(`${getAPIURL()}/print-request/${record.id}/files/${fileId}`, {method: "DELETE"});
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+        } catch {
+            message.error("Datei konnte nicht gelöscht werden.");
+        }
+        await query?.refetch();
     };
 
     const doDownloadLabel = async () => {
@@ -255,6 +269,26 @@ export const PrintRequestShow: React.FC = () => {
                                 </Descriptions.Item>
                                 <Descriptions.Item label="Weitere Links">
                                     {renderMultilineText(record.additional_links_text)}
+                                </Descriptions.Item>
+                                <Descriptions.Item label="Dateien">
+                                    {record.files.length
+                                        ? record.files.map((file) => (
+                                            <div key={file.id} style={{overflowWrap: "anywhere"}}>
+                                                <a href={`${getAPIURL()}/print-request/${record.id}/files/${file.id}`}>
+                                                    {file.name}
+                                                </a>{" "}
+                                                ({(file.size / 1024 / 1024).toLocaleString("de-DE", {maximumFractionDigits: 1})} MB)
+                                                <Popconfirm
+                                                    title={`„${file.name}“ endgültig löschen?`}
+                                                    okText="Löschen"
+                                                    cancelText="Abbrechen"
+                                                    onConfirm={() => doDeleteFile(file.id)}
+                                                >
+                                                    <Button size="small" type="link" danger>Löschen</Button>
+                                                </Popconfirm>
+                                            </div>
+                                        ))
+                                        : "—"}
                                 </Descriptions.Item>
                                 <Descriptions.Item label="Filamente">
                                     {filamentDisplay}

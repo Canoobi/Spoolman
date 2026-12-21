@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from spoolman import env
+from spoolman import env, print_request_files
 from spoolman.api.v1 import models as api_models
 from spoolman.database import models
 from spoolman.database import print_request as print_request_db
@@ -176,6 +176,7 @@ def _to_public_response(obj, *, include_paid: bool = False) -> api_models.Public
         completed_at=obj.completed_at if completed else None,
         rejection_reason=obj.rejection_reason if rejected else None,
         filaments=[_to_filament_info(item.filament) for item in obj.filaments],
+        files=[api_models.PrintRequestFileInfo(id=file.id, name=file.name, size=file.size) for file in obj.files],
         cost_calculation=_to_cost_calculation_response(obj.cost_calculation, include_paid=include_paid),
     )
 
@@ -381,3 +382,66 @@ async def update_print_request(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     return JSONResponse(content=jsonable_encoder(_to_public_response(obj, include_paid=bool(requester_name))))
+
+
+async def _get_editable_request(public_id: str, request: Request, db: AsyncSession) -> models.PrintRequest:
+    obj = await print_request_db.get_print_request_by_public_id(db, public_id)
+    _ensure_request_access(_get_public_session(request), obj)
+    if obj.status not in api_models.PRINT_REQUEST_PUBLIC_EDITABLE_STATUS_VALUES:
+        raise HTTPException(status_code=409, detail="Dieser Auftrag kann nicht mehr bearbeitet werden.")
+    return obj
+
+
+@router.post("/{public_id}/files")
+async def attach_file(
+        public_id: str,
+        name: str,
+        request: Request,
+        _session: None = Depends(require_public_session),
+        db: AsyncSession = Depends(get_db_session),
+):
+    """Attach a file. The request body is the plain content of the file."""
+    obj = await _get_editable_request(public_id, request, db)
+    try:
+        clean_name = print_request_files.clean_name(name)
+        if len(obj.files) >= print_request_files.MAX_FILES:
+            raise print_request_files.FileRefusedError(
+                f"Mehr als {print_request_files.MAX_FILES} Dateien pro Auftrag gehen nicht.",
+            )
+        stored_name, size = await print_request_files.store(request.stream())
+    except print_request_files.FileRefusedError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except print_request_files.FileTooLargeError as exc:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+    except print_request_files.StorageFullError as exc:
+        raise HTTPException(status_code=status.HTTP_507_INSUFFICIENT_STORAGE, detail=str(exc)) from exc
+
+    try:
+        obj = await print_request_db.add_file(db, obj, name=clean_name, size=size, stored_name=stored_name)
+    except BaseException:
+        print_request_files.remove(stored_name)
+        raise
+
+    include_paid = bool(_get_public_session(request).get("requester_name"))
+    return JSONResponse(
+        status_code=status.HTTP_201_CREATED,
+        content=jsonable_encoder(_to_public_response(obj, include_paid=include_paid)),
+    )
+
+
+@router.delete("/{public_id}/files/{file_id}")
+async def remove_file(
+        public_id: str,
+        file_id: int,
+        request: Request,
+        _session: None = Depends(require_public_session),
+        db: AsyncSession = Depends(get_db_session),
+):
+    obj = await _get_editable_request(public_id, request, db)
+    file = print_request_db.get_file(obj, file_id)
+    stored_name = file.stored_name
+    obj = await print_request_db.remove_file(db, obj, file)
+    print_request_files.remove(stored_name)
+
+    include_paid = bool(_get_public_session(request).get("requester_name"))
+    return JSONResponse(content=jsonable_encoder(_to_public_response(obj, include_paid=include_paid)))
