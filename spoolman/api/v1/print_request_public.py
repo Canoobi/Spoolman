@@ -169,7 +169,7 @@ def _to_public_response(obj, *, include_paid: bool = False) -> api_models.Public
         rejected_at=obj.rejected_at,
         completed_at=obj.completed_at,
         rejection_reason=obj.rejection_reason,
-        filaments=[_to_filament_info(item.filament) for item in obj.filaments],
+        filaments=[_to_filament_info(item.filament) for item in obj.filaments if item.filament is not None],
         cost_calculation=_to_cost_calculation_response(obj.cost_calculation, include_paid=include_paid),
     )
 
