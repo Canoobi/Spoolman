@@ -304,6 +304,11 @@
       "empty_spool_weight": "Das Gewicht einer leeren Spule von diesem Hersteller."
     }
   },
+  "page_error": {
+    "title": "Diese Seite konnte nicht geladen werden",
+    "description": "Vermutlich wurde Spoolman aktualisiert, oder die Verbindung ist unterbrochen.",
+    "reload": "Neu laden"
+  },
   "print_request": {
     "print_request": "Druckaufträge"
   },

@@ -293,6 +293,11 @@
       "vendor_updated": "This manufacturer has been updated by someone/something else since you opened this page. Saving will overwrite those changes!"
     }
   },
+  "page_error": {
+    "title": "This page could not be loaded",
+    "description": "Spoolman has probably been updated, or the connection was interrupted.",
+    "reload": "Reload"
+  },
   "print_request": {
     "print_request": "Print requests"
   },
