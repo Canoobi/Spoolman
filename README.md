@@ -863,6 +863,7 @@ Hinweise zu `/data/`:
 | 2026-12-21 | Listen filtern: Namen mit Komma (z. B. „Regal, oben“) werden gefunden |
 | 2026-12-21 | Kostenrechner berichtigt: Speichern antwortet nicht mehr mit einem Serverfehler, geleerte Felder bleiben leer, Materialpreis wird je Gramm gemittelt; Drucker lassen sich löschen |
 | 2026-12-21 | Lagerort umbenennen: Namen mit `#`, `?` oder `/` treffen den richtigen Lagerort, der nächste in der Liste geht nicht mehr verloren |
+| 2026-12-21 | Oberfläche: Lässt sich eine Seite nach einem Update nicht laden, bleibt das Menü stehen und eine Meldung bietet „Neu laden“ an |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

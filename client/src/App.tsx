@@ -18,6 +18,7 @@ import {Favicon} from "./components/favicon";
 import {SpoolmanLayout} from "./components/layout";
 import liveProvider from "./components/liveProvider";
 import SpoolmanNotificationProvider from "./components/notificationProvider";
+import {PageErrorBoundary} from "./components/pageErrorBoundary";
 import {ColorModeContextProvider} from "./contexts/color-mode";
 import {languages} from "./i18n";
 import {getAPIURL, getBasePath} from "./utils/url";
@@ -225,7 +226,9 @@ function App() {
                                 <Route
                                     element={
                                         <SpoolmanLayout>
-                                            <Outlet/>
+                                            <PageErrorBoundary>
+                                                <Outlet/>
+                                            </PageErrorBoundary>
                                         </SpoolmanLayout>
                                     }
                                 >
