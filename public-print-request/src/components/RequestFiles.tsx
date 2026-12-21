@@ -1,55 +1,21 @@
 import {useState} from "react";
 import {Alert, Button, Popconfirm, Progress, Space, Typography, Upload} from "antd";
-import axios from "axios";
-import {attachFile, removeFile} from "../api/printRequest";
+import {removeFile} from "../api/printRequest";
 import type {PublicPrintRequestResponse} from "../types/api";
+import {ACCEPTED_FILES, FILE_HINT} from "../utils/files";
 import {formatFileSize} from "../utils/format";
-
-const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const ACCEPTED_FILES = ".stl,.3mf,.step,.stp";
+import {type FileUpload, getFileErrorMessage} from "../utils/useFileUpload";
 
 type Props = {
     request: PublicPrintRequestResponse;
     editable: boolean;
+    fileUpload: FileUpload;
     onChange: (request: PublicPrintRequestResponse) => void;
 };
 
-function getErrorMessage(err: unknown): string {
-    if (axios.isAxiosError(err)) {
-        if (err.response?.status === 401) return "Sitzung ungültig. Bitte erneut anmelden.";
-        if (err.response?.status === 409) return "Dieser Auftrag ist nicht mehr öffentlich bearbeitbar.";
-        if (typeof err.response?.data?.detail === "string") return err.response.data.detail;
-    }
-    return "Bitte versuche es erneut.";
-}
-
-export function RequestFiles({request, editable, onChange}: Props) {
-    const [uploading, setUploading] = useState<{ name: string; percent: number } | null>(null);
+export function RequestFiles({request, editable, fileUpload, onChange}: Props) {
+    const {uploading, errors, setErrors, upload} = fileUpload;
     const [removingId, setRemovingId] = useState<number | null>(null);
-    const [errors, setErrors] = useState<string[]>([]);
-
-    const handleUpload = async (files: File[]) => {
-        setErrors([]);
-        const failed: string[] = [];
-
-        for (const file of files) {
-            if (file.size > MAX_FILE_SIZE) {
-                failed.push(`${file.name}: Eine Datei darf höchstens 50 MB groß sein.`);
-                continue;
-            }
-            setUploading({name: file.name, percent: 0});
-            try {
-                onChange(await attachFile(request.public_id, file, (percent) => {
-                    setUploading({name: file.name, percent});
-                }));
-            } catch (err) {
-                failed.push(`${file.name}: ${getErrorMessage(err)}`);
-            }
-        }
-
-        setUploading(null);
-        setErrors(failed);
-    };
 
     const handleRemove = async (fileId: number) => {
         setErrors([]);
@@ -57,7 +23,7 @@ export function RequestFiles({request, editable, onChange}: Props) {
         try {
             onChange(await removeFile(request.public_id, fileId));
         } catch (err) {
-            setErrors([`Datei konnte nicht entfernt werden. ${getErrorMessage(err)}`]);
+            setErrors([`Datei konnte nicht entfernt werden. ${getFileErrorMessage(err)}`]);
         } finally {
             setRemovingId(null);
         }
@@ -107,7 +73,7 @@ export function RequestFiles({request, editable, onChange}: Props) {
                         disabled={uploading !== null}
                         beforeUpload={(file, files) => {
                             // Called once per file; the whole selection is sent with the last one.
-                            if (file === files[files.length - 1]) void handleUpload(files);
+                            if (file === files[files.length - 1]) void upload(request.public_id, files);
                             return false;
                         }}
                     >
@@ -120,7 +86,7 @@ export function RequestFiles({request, editable, onChange}: Props) {
                         </div>
                     )}
                     <Typography.Text type="secondary">
-                        STL, 3MF oder STEP. Bis zu 10 Dateien mit je höchstens 50 MB.
+                        {FILE_HINT}
                     </Typography.Text>
                 </>
             )}

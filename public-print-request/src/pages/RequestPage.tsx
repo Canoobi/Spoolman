@@ -15,6 +15,7 @@ import type {
     PublicPrintRequestResponse,
 } from "../types/api";
 import {buildLoginUrl, buildStatusUrl, formatDateTime} from "../utils/format";
+import {useFileUpload} from "../utils/useFileUpload";
 
 function formatCurrency(value?: number | null, currency?: string | null): string {
     if (value == null) return "Noch nicht verfügbar";
@@ -53,6 +54,8 @@ export function RequestPage() {
     const [error, setError] = useState<string | null>(null);
     const [createdRequest, setCreatedRequest] =
         useState<PublicPrintRequestResponse | null>(null);
+    const [files, setFiles] = useState<File[]>([]);
+    const fileUpload = useFileUpload(setCreatedRequest);
 
     useEffect(() => {
         const run = async () => {
@@ -96,7 +99,9 @@ export function RequestPage() {
                     ],
                 };
             });
+            setFiles([]);
             window.scrollTo({top: 0, behavior: "smooth"});
+            await fileUpload.upload(result.public_id, files);
         } catch (err) {
             if (axios.isAxiosError(err)) {
                 const detail =
@@ -120,18 +125,24 @@ export function RequestPage() {
     return (
         <AppLayout
             title="3D-Druckauftrag einreichen"
-            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink und kannst Dateien anhängen."
+            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink."
         >
             <Space direction="vertical" size={16} style={{width: "100%"}}>
                 {createdRequest && (
                     <PageCard title="Auftrag erfolgreich erstellt">
                         <Typography.Paragraph>
-                            Dein Auftrag wurde gespeichert. Hier kannst du noch Dateien anhängen, zum Beispiel das
-                            Modell. Auf der Statusseite geht das auch später.
+                            {fileUpload.uploading
+                                ? "Dein Auftrag wurde gespeichert. Bitte lass die Seite offen, bis alle Dateien hochgeladen sind."
+                                : "Dein Auftrag wurde gespeichert. Weitere Dateien kannst du hier oder später auf der Statusseite anhängen."}
                         </Typography.Paragraph>
 
                         <div style={{marginBottom: 16}}>
-                            <RequestFiles request={createdRequest} editable onChange={setCreatedRequest}/>
+                            <RequestFiles
+                                request={createdRequest}
+                                editable
+                                fileUpload={fileUpload}
+                                onChange={setCreatedRequest}
+                            />
                         </div>
 
                         <div className="success-link-box">
@@ -149,7 +160,7 @@ export function RequestPage() {
 
                         <div style={{marginTop: 16}}>
                             <Link to={`/request/status/${createdRequest.public_id}`}>
-                                <Button type="primary">Zur Statusseite</Button>
+                                <Button type="primary" disabled={fileUpload.uploading !== null}>Zur Statusseite</Button>
                             </Link>
                         </div>
                     </PageCard>
@@ -248,8 +259,10 @@ export function RequestPage() {
                         key={createdRequest?.public_id}
                         formData={formData}
                         submitText="Auftrag absenden"
-                        loading={submitLoading}
+                        loading={submitLoading || fileUpload.uploading !== null}
                         error={error}
+                        files={files}
+                        onFilesChange={setFiles}
                         onSubmit={handleSubmit}
                     />
                 )}

@@ -2,6 +2,7 @@ import {useMemo} from "react";
 import dayjs from "dayjs";
 import {Alert, Button, Card, Checkbox, Col, DatePicker, Form, Input, Row, Select, Space, Typography,} from "antd";
 import type {PublicFormDataResponse, PublicPrintRequestPayload, PublicPrintRequestResponse,} from "../types/api";
+import {FilePicker} from "./FilePicker";
 
 const {TextArea} = Input;
 
@@ -13,6 +14,8 @@ type Props = {
     submitText: string;
     loading?: boolean;
     error?: string | null;
+    files?: File[];
+    onFilesChange?: (files: File[]) => void;
     onSubmit: (payload: PublicPrintRequestPayload) => Promise<void> | void;
 };
 
@@ -40,6 +43,8 @@ export function RequestForm({
                                 submitText,
                                 loading,
                                 error,
+                                files,
+                                onFilesChange,
                                 onSubmit,
                             }: Props) {
     const [form] = Form.useForm<FormValues>();
@@ -200,6 +205,16 @@ export function RequestForm({
                         />
                     </Form.Item>
                 </Card>
+
+                {files && onFilesChange && (
+                    <Card bordered={false}>
+                        <Typography.Title level={4} className="section-title">
+                            Dateien
+                        </Typography.Title>
+
+                        <FilePicker files={files} disabled={loading} onChange={onFilesChange}/>
+                    </Card>
+                )}
 
                 <Card bordered={false}>
                     <Typography.Title level={4} className="section-title">
