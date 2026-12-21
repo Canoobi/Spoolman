@@ -256,6 +256,17 @@ export const PrintRequestShow: React.FC = () => {
                                 <Descriptions.Item label="Weitere Links">
                                     {renderMultilineText(record.additional_links_text)}
                                 </Descriptions.Item>
+                                <Descriptions.Item label="Dateien">
+                                    {record.files.length
+                                        ? record.files.map((file) => (
+                                            <div key={file.id} style={{overflowWrap: "anywhere"}}>
+                                                <a href={`${getAPIURL()}/print-request/${record.id}/files/${file.id}`}>
+                                                    {file.name}
+                                                </a>
+                                            </div>
+                                        ))
+                                        : "—"}
+                                </Descriptions.Item>
                                 <Descriptions.Item label="Filamente">
                                     {filamentDisplay}
                                 </Descriptions.Item>

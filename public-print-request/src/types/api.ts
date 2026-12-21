@@ -108,6 +108,12 @@ export interface PublicPrintRequestPayload {
     filament_ids: number[];
 }
 
+export interface RequestFileInfo {
+    id: number;
+    name: string;
+    size: number;
+}
+
 export interface PublicPrintRequestResponse extends PublicPrintRequestPayload {
     public_id: string;
     created_at: string;
@@ -118,5 +124,6 @@ export interface PublicPrintRequestResponse extends PublicPrintRequestPayload {
     completed_at?: string | null;
     rejection_reason?: string | null;
     filaments: FilamentInfo[];
+    files: RequestFileInfo[];
     cost_calculation?: PublicCostCalculation | null;
 }

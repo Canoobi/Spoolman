@@ -1,11 +1,13 @@
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from spoolman import print_request_files
 from spoolman.api.v1 import models as api_models
 from spoolman.database import print_request as print_request_db
 from spoolman.database.database import get_db_session
+from spoolman.exceptions import ItemNotFoundError
 
 router = APIRouter(prefix="/print-request", tags=["print-request"])
 
@@ -52,6 +54,7 @@ def _to_response(obj) -> api_models.PrintRequestResponse:
         rejection_reason=obj.rejection_reason,
         internal_notes=obj.internal_notes,
         filaments=[_to_filament_info(item) for item in obj.filaments],
+        files=[api_models.PrintRequestFileInfo(id=file.id, name=file.name, size=file.size) for file in obj.files],
         cost_calculation=(
             api_models.CostCalculation.from_db(obj.cost_calculation)
             if obj.cost_calculation is not None
@@ -79,6 +82,25 @@ async def get_print_request(
 ):
     obj = await print_request_db.get_print_request(db, request_id)
     return JSONResponse(content=jsonable_encoder(_to_response(obj)))
+
+
+@router.get("/{request_id}/files/{file_id}")
+async def download_file(
+        request_id: int,
+        file_id: int,
+        db: AsyncSession = Depends(get_db_session),
+):
+    file = print_request_db.get_file(await print_request_db.get_print_request(db, request_id), file_id)
+    path = print_request_files.path_of(file.stored_name)
+    if not path.is_file():
+        raise ItemNotFoundError(f"File with ID {file_id} is no longer on disk.")
+    # Always a download, never a page: the content comes from outside.
+    return FileResponse(
+        path,
+        filename=file.name,
+        media_type="application/octet-stream",
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.patch("/{request_id}")

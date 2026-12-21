@@ -293,6 +293,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 - Printer 1:n CostCalculation
 - PrintRequest 1:1 CostCalculation
 - PrintRequest n:m Filament (über PrintRequestFilament)
+- PrintRequest 1:n PrintRequestFile (angehängte Dateien; der Inhalt liegt unter zufälligem Namen im Datenordner in `print_request_files/`)
 - Vendor/Filament/Spool haben jeweils Extra-Fields (Key-Value)
 
 ## Features
@@ -305,6 +306,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 | Druckerverwaltung | CRUD für 3D-Drucker | Fertig |
 | Kostenkalkulation | Berechnung von Druckkosten (Material, Energie, Abschreibung) | Fertig |
 | Druckaufträge | Öffentliches Portal für Druckauftrags-Einreichung | Fertig |
+| Dateien am Druckauftrag | Auftraggeber hängen im Portal Dateien an (STL, 3MF, STEP, OBJ, ZIP, PDF, PNG, JPG; bis zu 10 Dateien mit je höchstens 50 MB), intern stehen sie zum Herunterladen am Auftrag | Fertig |
 | WebSocket-Updates | Echtzeit-Benachrichtigungen bei Datenänderungen | Fertig |
 | Externe Filament-DB | Synchronisation mit SpoolmanDB-Katalog | Fertig |
 | Export | Export von Spulen, Filamenten, Herstellern als CSV/JSON | Fertig |
@@ -402,6 +404,7 @@ Basis-Pfad: `/api/v1`
 | POST | `/api/v1/print-request/{request_id}/accept` | Auftrag annehmen | Nein |
 | POST | `/api/v1/print-request/{request_id}/reject` | Auftrag ablehnen | Nein |
 | GET | `/api/v1/print-request/{request_id}/label` | NIIMBOT-Label als PNG generieren | Nein |
+| GET | `/api/v1/print-request/{request_id}/files/{file_id}` | Angehängte Datei herunterladen | Nein |
 
 ### Print Request Public (Öffentliches Portal)
 
@@ -413,6 +416,8 @@ Basis-Pfad: `/api/v1`
 | POST | `/api/v1/print-request-public/` | Druckauftrag einreichen | Ja (Session) |
 | GET | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag abrufen | Ja (Session) |
 | PATCH | `/api/v1/print-request-public/{public_id}` | Eigenen Auftrag bearbeiten | Ja (Session) |
+| POST | `/api/v1/print-request/public/{public_id}/files?name=…` | Datei anhängen, Inhalt als Rohdaten im Body | Ja (Session) |
+| DELETE | `/api/v1/print-request/public/{public_id}/files/{file_id}` | Datei entfernen | Ja (Session) |
 #### Label-Endpunkt Details
 
 **GET** `/api/v1/print-request/{request_id}/label`
@@ -837,6 +842,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Dateien am Druckauftrag dokumentiert |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |

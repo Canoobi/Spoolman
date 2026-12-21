@@ -4,6 +4,7 @@ import {Link} from "react-router-dom";
 import axios from "axios";
 import {AppLayout} from "../components/AppLayout";
 import {PageCard} from "../components/PageCard";
+import {RequestFiles} from "../components/RequestFiles";
 import {RequestForm} from "../components/RequestForm";
 import {createPrintRequest, getFormData} from "../api/printRequest";
 import type {
@@ -119,14 +120,19 @@ export function RequestPage() {
     return (
         <AppLayout
             title="3D-Druckauftrag einreichen"
-            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink."
+            subtitle="Fülle das Formular vollständig aus. Nach erfolgreicher Erstellung erhältst du einen individuellen Statuslink und kannst Dateien anhängen."
         >
             <Space direction="vertical" size={16} style={{width: "100%"}}>
                 {createdRequest && (
                     <PageCard title="Auftrag erfolgreich erstellt">
                         <Typography.Paragraph>
-                            Dein Auftrag wurde gespeichert.
+                            Dein Auftrag wurde gespeichert. Hier kannst du noch Dateien anhängen, zum Beispiel das
+                            Modell. Auf der Statusseite geht das auch später.
                         </Typography.Paragraph>
+
+                        <div style={{marginBottom: 16}}>
+                            <RequestFiles request={createdRequest} editable onChange={setCreatedRequest}/>
+                        </div>
 
                         <div className="success-link-box">
                             <Typography.Text strong>Statuslink:</Typography.Text>
