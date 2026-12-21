@@ -553,7 +553,7 @@ Der Docker-Container verwendet Port 8000 intern und kann über `SPOOLMAN_PORT` u
 | `SPOOLMAN_DIR_LOGS` | Log-Verzeichnis | `/path/to/logs` | Nein |
 | `SPOOLMAN_BASE_PATH` | Sub-Pfad für Hosting | `/spoolman` | Nein |
 | `SPOOLMAN_METRICS_ENABLED` | Prometheus-Metriken aktivieren | `FALSE` | Nein (Standard: FALSE) |
-| `SPOOLMAN_CORS_ORIGIN` | Erlaubte CORS-Origins | `*` | Nein |
+| `SPOOLMAN_CORS_ORIGIN` | Andere Webseiten, die im Browser auf die API zugreifen dürfen, mit Komma getrennt und mit `http://` oder `https://` | `http://192.168.1.10:8080` | Nein (Standard: keine) |
 | `EXTERNAL_DB_URL` | URL der externen Filament-DB | `https://donkie.github.io/SpoolmanDB/` | Nein |
 | `EXTERNAL_DB_SYNC_INTERVAL` | Sync-Intervall (Sekunden) | `3600` | Nein (Standard: 3600) |
 | `PUID` | User-ID im Container | `1000` | Nein (Standard: 1000) |
@@ -770,7 +770,7 @@ Hinweise zu `/data/`:
 
 - Das Public Print Request Portal ist durch Passwort-Authentifizierung geschützt (`SPOOLMAN_PRINT_REQUEST_PASSWORD` oder nutzerspezifische Passwörter via `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS`).
 - Sessions werden per signiertem Cookie verwaltet (`SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET`).
-- CORS ist konfigurierbar; im Debug-Modus werden nur localhost-Origins erlaubt.
+- Andere Webseiten dürfen im Browser standardmäßig nicht auf die API zugreifen; Ausnahmen über `SPOOLMAN_CORS_ORIGIN`. Im Debug-Modus sind nur die Adressen des lokalen Entwicklungsservers erlaubt.
 - Die interne API hat keine Authentifizierung – der Zugriff sollte über Netzwerk/Reverse-Proxy eingeschränkt werden.
 - Passwörter können über Datei-Pfad bereitgestellt werden (`SPOOLMAN_DB_PASSWORD_FILE`).
 - Der Container läuft standardmäßig nicht als Root (su-exec mit konfigurierbarer UID/GID).
@@ -837,6 +837,7 @@ Hinweise zu `/data/`:
 
 | Datum | Änderung |
 |-------|----------|
+| 2026-12-21 | Standard von `SPOOLMAN_CORS_ORIGIN` geändert: ohne Angabe ist keine fremde Webseite erlaubt, vorher jede |
 | 2026-08-11 | Pfad-Routing des Public-Print-Request-Nginx inklusive `/data`-Weiterleitung dokumentiert; Upstream-Schema auf `https` korrigiert und Hinweise zu TLS, Zertifikatsprüfung und SNI ergänzt |
 | 2026-06-21 | NIIMBOT-Label-Download-Funktion dokumentiert |
 | 2026-06-15 | Dokumentation aktualisiert |
