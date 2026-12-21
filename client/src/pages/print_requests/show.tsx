@@ -5,6 +5,7 @@ import {Alert, Button, Card, Descriptions, Form, Input, message, Modal, Popconfi
 import type {PrintRequestInternalPatch, PrintRequestRecord,} from "../../types/printRequest";
 import {PRINT_REQUEST_STATUSES} from "../../types/printRequest";
 import {formatDate, formatDateTime, renderMultilineText, renderPrintRequestStatus,} from "../../utils/printRequest";
+import {externalUrl} from "../../utils/externalUrl";
 import {getAPIURL} from "../../utils/url";
 
 const {TextArea} = Input;
@@ -15,6 +16,7 @@ export const PrintRequestShow: React.FC = () => {
     });
 
     const record = query?.data?.data;
+    const makerworldHref = record?.makerworld_url ? externalUrl(record.makerworld_url) : null;
     const invalidate = useInvalidate();
 
     const {mutate: customMutate, isLoading: customLoading} = useCustomMutation();
@@ -255,16 +257,16 @@ export const PrintRequestShow: React.FC = () => {
                                     {renderMultilineText(record.description)}
                                 </Descriptions.Item>
                                 <Descriptions.Item label="MakerWorld Link">
-                                    {record.makerworld_url ? (
+                                    {makerworldHref ? (
                                         <a
-                                            href={record.makerworld_url}
+                                            href={makerworldHref}
                                             target="_blank"
                                             rel="noreferrer"
                                         >
                                             {record.makerworld_url}
                                         </a>
                                     ) : (
-                                        "—"
+                                        record.makerworld_url || "—"
                                     )}
                                 </Descriptions.Item>
                                 <Descriptions.Item label="Weitere Links">
