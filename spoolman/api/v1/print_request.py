@@ -103,6 +103,21 @@ async def download_file(
     )
 
 
+@router.delete("/{request_id}/files/{file_id}")
+async def delete_file(
+        request_id: int,
+        file_id: int,
+        db: AsyncSession = Depends(get_db_session),
+):
+    """Delete a file in any status, to make room again."""
+    obj = await print_request_db.get_print_request(db, request_id)
+    file = print_request_db.get_file(obj, file_id)
+    stored_name = file.stored_name
+    obj = await print_request_db.remove_file(db, obj, file)
+    print_request_files.remove(stored_name)
+    return JSONResponse(content=jsonable_encoder(_to_response(obj)))
+
+
 @router.patch("/{request_id}")
 async def patch_print_request(
         request_id: int,

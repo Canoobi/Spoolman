@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import StaticPool
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from spoolman import print_request_files
+from spoolman import env, print_request_files
 from spoolman.api.v1 import print_request, print_request_public
 from spoolman.api.v1.router import itemnotfounderror_exception_handler
 from spoolman.database.database import get_db_session
@@ -109,7 +109,15 @@ def test_name_never_becomes_a_path(client: TestClient, public_id: str, tmp_path:
     assert "evil" not in stored.name
 
 
-@pytest.mark.parametrize("name", ["page.html", "script.svg", "halter", ".stl", "", "x" * 300 + ".stl"])
+@pytest.mark.parametrize("name", ["part.stl", "part.3MF", "part.step", "part.STP"])
+def test_printable_formats_are_accepted(client: TestClient, public_id: str, name: str) -> None:
+    assert upload(client, public_id, name).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["page.html", "script.svg", "halter", ".stl", "", "x" * 300 + ".stl", "parts.zip", "photo.png", "plan.pdf"],
+)
 def test_unsuitable_names_are_refused(client: TestClient, public_id: str, name: str, tmp_path: Path) -> None:
     assert upload(client, public_id, name).status_code == 422
     assert stored_files(tmp_path) == []
@@ -130,6 +138,42 @@ def test_too_large_file_is_refused_and_leaves_nothing_behind(
     assert response.status_code == 413
     assert stored_files(tmp_path) == []
     assert client.get(f"/print-request/public/{public_id}").json()["files"] == []
+
+
+def test_total_storage_is_limited(
+    client: TestClient, public_id: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SPOOLMAN_PRINT_REQUEST_STORAGE_MB", "1")
+    half = b"x" * (600 * 1024)
+    [file] = upload(client, public_id, content=half).json()["files"]
+
+    response = upload(client, public_id, content=half)
+
+    assert response.status_code == 507
+    assert "voll" in response.json()["detail"]
+    assert len(stored_files(tmp_path)) == 1
+    client.delete(f"/print-request/public/{public_id}/files/{file['id']}")
+    assert upload(client, public_id, content=half).status_code == 201
+
+
+@pytest.mark.parametrize("value", ["", "viel", "0", "-5"])
+def test_unusable_storage_limit_falls_back_to_the_default(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("SPOOLMAN_PRINT_REQUEST_STORAGE_MB", value)
+
+    assert env.get_print_request_storage_limit() == 5000 * 1024 * 1024
+
+
+def test_admin_can_delete_files_of_finished_requests(client: TestClient, public_id: str, tmp_path: Path) -> None:
+    [file] = upload(client, public_id).json()["files"]
+    request_id = client.get("/print-request").json()[0]["id"]
+    client.post(f"/print-request/{request_id}/reject", json={"rejection_reason": "x"})
+
+    response = client.delete(f"/print-request/{request_id}/files/{file['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["files"] == []
+    assert stored_files(tmp_path) == []
+    assert client.delete(f"/print-request/{request_id}/files/{file['id']}").status_code == 404
 
 
 def test_number_of_files_is_limited(client: TestClient, public_id: str, monkeypatch: pytest.MonkeyPatch) -> None:

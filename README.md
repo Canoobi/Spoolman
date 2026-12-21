@@ -306,7 +306,7 @@ Client (Browser) ──HTTP/WS──► FastAPI ──► SQLAlchemy ──► D
 | Druckerverwaltung | CRUD für 3D-Drucker | Fertig |
 | Kostenkalkulation | Berechnung von Druckkosten (Material, Energie, Abschreibung) | Fertig |
 | Druckaufträge | Öffentliches Portal für Druckauftrags-Einreichung | Fertig |
-| Dateien am Druckauftrag | Auftraggeber hängen im Portal Dateien an (STL, 3MF, STEP, OBJ, ZIP, PDF, PNG, JPG; bis zu 10 Dateien mit je höchstens 50 MB), intern stehen sie zum Herunterladen am Auftrag | Fertig |
+| Dateien am Druckauftrag | Auftraggeber hängen im Portal Dateien an (STL, 3MF, STEP; bis zu 10 Dateien mit je höchstens 50 MB, zusammen höchstens `SPOOLMAN_PRINT_REQUEST_STORAGE_MB`), intern lassen sie sich am Auftrag herunterladen und löschen | Fertig |
 | WebSocket-Updates | Echtzeit-Benachrichtigungen bei Datenänderungen | Fertig |
 | Externe Filament-DB | Synchronisation mit SpoolmanDB-Katalog | Fertig |
 | Export | Export von Spulen, Filamenten, Herstellern als CSV/JSON | Fertig |
@@ -405,6 +405,7 @@ Basis-Pfad: `/api/v1`
 | POST | `/api/v1/print-request/{request_id}/reject` | Auftrag ablehnen | Nein |
 | GET | `/api/v1/print-request/{request_id}/label` | NIIMBOT-Label als PNG generieren | Nein |
 | GET | `/api/v1/print-request/{request_id}/files/{file_id}` | Angehängte Datei herunterladen | Nein |
+| DELETE | `/api/v1/print-request/{request_id}/files/{file_id}` | Angehängte Datei löschen, in jedem Status | Nein |
 
 ### Print Request Public (Öffentliches Portal)
 
@@ -567,6 +568,7 @@ Der Docker-Container verwendet Port 8000 intern und kann über `SPOOLMAN_PORT` u
 | `SPOOLMAN_PRINT_REQUEST_USER_PASSWORDS` | Nutzer-Passwörter (JSON) | `{"Alice":"secret1"}` | Nein |
 | `SPOOLMAN_PRINT_REQUEST_COOKIE_SECRET` | Cookie-Signatur-Secret | `YOUR_SECRET_HERE` | Ja (für Print Requests) |
 | `SPOOLMAN_PRINT_REQUEST_TIMEZONE` | Zeitzone für Aufträge | `Europe/Berlin` | Nein (Standard: UTC) |
+| `SPOOLMAN_PRINT_REQUEST_STORAGE_MB` | Speicher für alle angehängten Dateien zusammen, in MB | `5000` | Nein |
 | `TZ` | Container-Zeitzone | `Europe/Berlin` | Nein |
 
 ## Konfigurationsdateien

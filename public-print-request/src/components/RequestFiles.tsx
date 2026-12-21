@@ -6,7 +6,7 @@ import type {PublicPrintRequestResponse} from "../types/api";
 import {formatFileSize} from "../utils/format";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const ACCEPTED_FILES = ".stl,.3mf,.step,.stp,.obj,.zip,.pdf,.png,.jpg,.jpeg";
+const ACCEPTED_FILES = ".stl,.3mf,.step,.stp";
 
 type Props = {
     request: PublicPrintRequestResponse;
@@ -120,7 +120,7 @@ export function RequestFiles({request, editable, onChange}: Props) {
                         </div>
                     )}
                     <Typography.Text type="secondary">
-                        STL, 3MF, STEP, OBJ, ZIP, PDF, PNG oder JPG. Bis zu 10 Dateien mit je höchstens 50 MB.
+                        STL, 3MF oder STEP. Bis zu 10 Dateien mit je höchstens 50 MB.
                     </Typography.Text>
                 </>
             )}

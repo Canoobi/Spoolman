@@ -396,6 +396,8 @@ async def attach_file(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
     except print_request_files.FileTooLargeError as exc:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(exc)) from exc
+    except print_request_files.StorageFullError as exc:
+        raise HTTPException(status_code=status.HTTP_507_INSUFFICIENT_STORAGE, detail=str(exc)) from exc
 
     try:
         obj = await print_request_db.add_file(db, obj, name=clean_name, size=size, stored_name=stored_name)
