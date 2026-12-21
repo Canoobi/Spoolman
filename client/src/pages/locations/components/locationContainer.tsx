@@ -110,6 +110,12 @@ export function LocationContainer() {
         // Update the value in the settings
         const newLocs = locationsList.filter((loc) => loc != EMPTYLOC).map((loc) => (loc === location ? newTitle : loc));
         setLocationsSetting.mutate(newLocs);
+
+        // Keep the manual order of the spools under the new name
+        if (locationsSpoolOrders[location]) {
+            const {[location]: spoolOrder, ...otherOrders} = locationsSpoolOrders;
+            setLocationsSpoolOrders.mutate({...otherOrders, [newTitle]: spoolOrder});
+        }
     };
 
     const setLocationSpoolOrder = (location: string, spoolOrder: number[]) => {
