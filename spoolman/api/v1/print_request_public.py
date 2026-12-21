@@ -176,7 +176,7 @@ def _to_public_response(obj, *, include_paid: bool = False) -> api_models.Public
         rejected_at=obj.rejected_at if rejected else None,
         completed_at=obj.completed_at if completed else None,
         rejection_reason=obj.rejection_reason if rejected else None,
-        filaments=[_to_filament_info(item.filament) for item in obj.filaments],
+        filaments=[_to_filament_info(item.filament) for item in obj.filaments if item.filament is not None],
         files=[api_models.PrintRequestFileInfo(id=file.id, name=file.name, size=file.size) for file in obj.files],
         cost_calculation=_to_cost_calculation_response(obj.cost_calculation, include_paid=include_paid),
     )
