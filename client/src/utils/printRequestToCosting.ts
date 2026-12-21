@@ -8,7 +8,12 @@ function formatDate(value?: string | null): string {
     return dayjs(value).format("DD.MM.YYYY");
 }
 
-export function buildCostingNotesFromPrintRequest(record: PrintRequestRecord, t: Translate): string {
+/** Shortened to maxLength, because the server rejects a calculation with longer notes as a whole. */
+export function buildCostingNotesFromPrintRequest(
+    record: PrintRequestRecord,
+    t: Translate,
+    maxLength: number,
+): string {
     const filaments =
         record.filaments && record.filaments.length > 0
             ? record.filaments.map((f) => f.display_name).join(", ")
@@ -45,7 +50,8 @@ export function buildCostingNotesFromPrintRequest(record: PrintRequestRecord, t:
         },
     ];
 
-    return sections
+    const notes = sections
         .map((section) => `${section.label}:\n${section.value}`)
         .join("\n\n");
+    return notes.length <= maxLength ? notes : `${notes.slice(0, maxLength - 1)}…`;
 }
